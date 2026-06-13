@@ -31,6 +31,49 @@
         .user-table th { background: #f8f9fa; font-weight: 600; color: #333; }
         .user-table tr:hover { background: #f5f6fa; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: white; }
+        .status-switch { 
+            display: inline-flex; 
+            align-items: center; 
+            padding: 4px 28px 4px 8px; 
+            border-radius: 20px; 
+            font-size: 12px; 
+            color: white; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            position: relative;
+            min-width: 60px;
+            justify-content: flex-start;
+        }
+        .status-switch::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+        .status-switch.on { 
+            background: #27ae60; 
+            padding-left: 8px;
+            padding-right: 28px;
+            justify-content: flex-start;
+        }
+        .status-switch.on::after {
+            right: 4px;
+            left: auto;
+        }
+        .status-switch.off { 
+            background: #95a5a6; 
+            padding-left: 28px;
+            padding-right: 8px;
+            justify-content: flex-end;
+        }
+        .status-switch.off::after {
+            left: 4px;
+            right: auto;
+        }
         .no-data { text-align: center; padding: 40px; color: #999; }
         .loading { text-align: center; padding: 40px; color: #666; }
         .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
@@ -55,11 +98,11 @@
         <div class="nav-item" data-page="settings">个人设置</div>
     </div>
     <div class="main-content">
-        <div class="page-header"><h2>用户管理</h2></div>
+        <div class="page-header"><h2>用户管理</h2><button class="btn btn-primary" onclick="openCreateUserModal()">+ 新建用户</button></div>
         <div class="card">
             <div class="filter-bar">
                 <div class="filter-item"><input type="text" id="searchInput" placeholder="搜索用户名/姓名/邮箱..." oninput="filterUsers()"></div>
-                <div class="filter-item"><label>状态:</label><select id="filterStatus" onchange="filterUsers()"><option value="">全部</option><option value="active">启用</option><option value="disabled">禁用</option></select></div>
+                <div class="filter-item"><label>状态:</label><select id="filterStatus" onchange="filterUsers()"><option value="">全部</option><option value="normal">启用</option><option value="disabled">禁用</option></select></div>
             </div>
         </div>
         <div id="userLoading" class="loading">加载中...</div>
@@ -70,13 +113,13 @@
             <div class="modal-header"><h3 id="userModalTitle">编辑用户</h3><span class="modal-close" onclick="closeUserModal()">&times;</span></div>
             <form id="userForm">
                 <input type="hidden" id="userId">
-                <div class="form-row"><label>用户名</label><input type="text" id="userUsername" disabled></div>
-                <div class="form-row"><label>姓名</label><input type="text" id="userNameInput"></div>
+                <div class="form-row"><label>用户名 <span id="usernameRequired" style="color:#e74c3c;">*</span></label><input type="text" id="userUsername"></div>
+                <div class="form-row"><label>姓名 <span style="color:#e74c3c;">*</span></label><input type="text" id="userNameInput"></div>
                 <div class="form-row"><label>邮箱</label><input type="email" id="userEmail"></div>
                 <div class="form-row"><label>部门</label><input type="text" id="userDepartment"></div>
                 <div class="form-row"><label>角色</label><select id="userRole"><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
-                <div class="form-row"><label>状态</label><select id="userStatus"><option value="active">启用</option><option value="disabled">禁用</option></select></div>
-                <div class="form-row"><label>新密码 (留空则不修改)</label><input type="password" id="userNewPassword" placeholder="请输入新密码"></div>
+                <div class="form-row"><label>状态</label><select id="userStatus"><option value="normal">启用</option><option value="disabled">禁用</option></select></div>
+                <div class="form-row" id="passwordRow"><label id="passwordLabel">密码 <span style="color:#e74c3c;">*</span></label><input type="password" id="userPassword" placeholder="请输入密码"></div>
                 <div style="margin-top:20px;display:flex;gap:10px;"><button type="submit" class="btn btn-primary">保存</button><button type="button" class="btn btn-secondary" onclick="closeUserModal()">取消</button></div>
             </form>
         </div>
@@ -122,7 +165,7 @@
         function renderUsers(users) {
             const container = document.getElementById('userContainer');
             if (!users.length) { container.innerHTML = '<div class="no-data">暂无用户</div>'; return; }
-            container.innerHTML = '<table class="user-table"><thead><tr><th>用户名</th><th>姓名</th><th>邮箱</th><th>部门</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody>' + users.map(u => '<tr><td>' + u.username + '</td><td>' + (u.name || '-') + '</td><td>' + (u.email || '-') + '</td><td>' + (u.department || '-') + '</td><td><span class="badge" style="background:' + (u.role === 'admin' ? '#e74c3c' : '#3498db') + ';">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td><td><span class="badge" style="background:' + (u.status === 'active' ? '#27ae60' : '#95a5a6') + ';">' + (u.status === 'active' ? '启用' : '禁用') + '</span></td><td><button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="openUserModal(' + u.id + ')">编辑</button></td></tr>').join('') + '</tbody></table>';
+            container.innerHTML = '<table class="user-table"><thead><tr><th>用户名</th><th>姓名</th><th>邮箱</th><th>部门</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody>' + users.map(u => '<tr><td>' + u.username + '</td><td>' + (u.name || '-') + '</td><td>' + (u.email || '-') + '</td><td>' + (u.department || '-') + '</td><td><span class="badge" style="background:' + (u.role === 'admin' ? '#e74c3c' : '#3498db') + ';">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td><td><span class="status-switch ' + (u.status === 'normal' ? 'on' : 'off') + '" onclick="toggleUserStatus(' + u.id + ')">' + (u.status === 'normal' ? '启用' : '禁用') + '</span></td><td><button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="openUserModal(' + u.id + ')">编辑</button></td></tr>').join('') + '</tbody></table>';
         }
         async function openUserModal(userId) {
             const user = allUsers.find(u => u.id === userId);
@@ -130,28 +173,97 @@
             document.getElementById('userModalTitle').textContent = '编辑用户 - ' + user.username;
             document.getElementById('userId').value = user.id;
             document.getElementById('userUsername').value = user.username;
+            document.getElementById('userUsername').disabled = true;
+            document.getElementById('usernameRequired').style.display = 'none';
             document.getElementById('userNameInput').value = user.name || '';
             document.getElementById('userEmail').value = user.email || '';
             document.getElementById('userDepartment').value = user.department || '';
             document.getElementById('userRole').value = user.role;
             document.getElementById('userStatus').value = user.status;
-            document.getElementById('userNewPassword').value = '';
+            document.getElementById('passwordLabel').innerHTML = '新密码 (留空则不修改)';
+            document.getElementById('userPassword').value = '';
+            document.getElementById('userPassword').placeholder = '留空则不修改';
+            document.getElementById('userModal').classList.add('active');
+        }
+        function openCreateUserModal() {
+            document.getElementById('userModalTitle').textContent = '新建用户';
+            document.getElementById('userId').value = '';
+            document.getElementById('userUsername').value = '';
+            document.getElementById('userUsername').disabled = false;
+            document.getElementById('usernameRequired').style.display = 'inline';
+            document.getElementById('userNameInput').value = '';
+            document.getElementById('userEmail').value = '';
+            document.getElementById('userDepartment').value = '';
+            document.getElementById('userRole').value = 'user';
+            document.getElementById('userStatus').value = 'normal';
+            document.getElementById('passwordLabel').innerHTML = '密码 <span style="color:#e74c3c;">*</span>';
+            document.getElementById('userPassword').value = '';
+            document.getElementById('userPassword').placeholder = '请输入密码';
             document.getElementById('userModal').classList.add('active');
         }
         function closeUserModal() { document.getElementById('userModal').classList.remove('active'); }
+        async function toggleUserStatus(userId) {
+            const user = allUsers.find(u => u.id === userId);
+            if (!user) return;
+            
+            const newStatus = user.status === 'normal' ? 'disabled' : 'normal';
+            const statusText = newStatus === 'normal' ? '启用' : '禁用';
+            
+            if (!confirm(`确定要将用户 "${user.name || user.username}"${statusText}吗？`)) {
+                return;
+            }
+            
+            try {
+                await apiCall('/users/' + userId, { method: 'PUT', body: JSON.stringify({ status: newStatus }) });
+                user.status = newStatus;
+                renderUsers(allUsers);
+            } catch (error) {
+                alert('更新失败: ' + error.message);
+            }
+        }
         document.getElementById('userForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const userId = document.getElementById('userId').value;
-            const data = { name: document.getElementById('userNameInput').value, email: document.getElementById('userEmail').value, department: document.getElementById('userDepartment').value, role: document.getElementById('userRole').value, status: document.getElementById('userStatus').value };
-            const newPassword = document.getElementById('userNewPassword').value;
-            if (newPassword) data.new_password = newPassword;
-            try {
-                await apiCall('/users/' + userId, { method: 'PUT', body: JSON.stringify(data) });
-                closeUserModal();
-                allUsers = await apiCall('/users');
-                renderUsers(allUsers);
-                alert('保存成功');
-            } catch (error) { alert('保存失败: ' + error.message); }
+            const password = document.getElementById('userPassword').value;
+            
+            if (userId) {
+                // 编辑用户
+                const data = { name: document.getElementById('userNameInput').value, email: document.getElementById('userEmail').value, department: document.getElementById('userDepartment').value, role: document.getElementById('userRole').value, status: document.getElementById('userStatus').value };
+                if (password) data.new_password = password;
+                try {
+                    await apiCall('/users/' + userId, { method: 'PUT', body: JSON.stringify(data) });
+                    closeUserModal();
+                    allUsers = await apiCall('/users');
+                    renderUsers(allUsers);
+                    alert('保存成功');
+                } catch (error) { alert('保存失败: ' + error.message); }
+            } else {
+                // 新建用户
+                if (!document.getElementById('userUsername').value) {
+                    alert('请输入用户名');
+                    return;
+                }
+                if (!password) {
+                    alert('请输入密码');
+                    return;
+                }
+                const data = {
+                    username: document.getElementById('userUsername').value,
+                    password: password,
+                    name: document.getElementById('userNameInput').value,
+                    email: document.getElementById('userEmail').value,
+                    department: document.getElementById('userDepartment').value,
+                    role: document.getElementById('userRole').value,
+                    status: document.getElementById('userStatus').value
+                };
+                try {
+                    await apiCall('/users', { method: 'POST', body: JSON.stringify(data) });
+                    closeUserModal();
+                    allUsers = await apiCall('/users');
+                    renderUsers(allUsers);
+                    alert('创建成功');
+                } catch (error) { alert('创建失败: ' + error.message); }
+            }
         });
         function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
         document.querySelectorAll('.nav-item').forEach(item => {

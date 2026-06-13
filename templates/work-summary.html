@@ -87,6 +87,13 @@
             return response.json();
         }
 
+        function getLocalDateString(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
         async function init() {
             try {
                 currentUser = JSON.parse(localStorage.getItem('user'));
@@ -95,13 +102,15 @@
                 document.getElementById('userName').textContent = currentUser.name;
                 if (currentUser.role !== 'admin') document.getElementById('navUsers').style.display = 'none';
                 
-                const today = new Date().toISOString().split('T')[0];
-                const lastMonth = new Date();
-                lastMonth.setMonth(lastMonth.getMonth() - 1);
-                const lastMonthStr = lastMonth.toISOString().split('T')[0];
+                const today = new Date();
+                const last7Days = new Date();
+                last7Days.setDate(last7Days.getDate() - 6);
                 
-                document.getElementById('startDate').value = lastMonthStr;
-                document.getElementById('endDate').value = today;
+                document.getElementById('startDate').value = getLocalDateString(last7Days);
+                document.getElementById('endDate').value = getLocalDateString(today);
+                
+                // 自动生成最近7天的报告
+                generateReport();
             } catch (error) { console.error('初始化失败:', error); }
         }
 
@@ -140,21 +149,8 @@
                 return;
             }
 
-            const debug = summary[0]?._debug || {};
-            let debugHtml = '';
-            if (debug.total_activities !== undefined) {
-                debugHtml = '<div class="activity-meta" style="color:#e74c3c;margin-bottom:10px;">' +
-                    '调试信息: 总活动=' + debug.total_activities + 
-                    ', progress=' + debug.progress_count + 
-                    ', change=' + debug.change_count +
-                    ', 开始匹配=' + debug.start_matched +
-                    ', 结束匹配=' + debug.end_matched +
-                    '</div>';
-            }
-
             let html = '<div class="card">';
-            html += '<div class="report-header"><div class="report-title">工作总结报告</div><div class="report-date">报告周期: ' + formatDate(startDate) + ' 至 ' + formatDate(endDate) + '</div></div>';
-            html += debugHtml;
+            html += '<div class="report-header"><div class="report-title">工作总结报告<span style="font-size: 14px; color: #888; font-weight: normal; margin-left: 8px;">（' + startDate.replace(/-/g, '/') + ' - ' + endDate.replace(/-/g, '/') + '）</span></div></div>';
             html += '<table><thead><tr><th>任务标题</th><th>任务目标</th><th>执行耗时</th><th>工作动态</th></tr></thead><tbody>';
             
             summary.forEach(item => {
@@ -164,13 +160,9 @@
                         <div class="activity-meta">${act.user_name || '未知用户'} · ${formatDateTime(act.created_at)}</div>
                     </div>
                 `).join('');
-                
-                const segmentsDebug = item.execution_segments && item.execution_segments.length > 0 
-                    ? '<div class="activity-meta" style="color:#e74c3c;">执行时段: ' + item.execution_segments.map(s => s.type + ':' + s.time).join(' → ') + '</div>'
-                    : '';
-                
+
                 html += `<tr>
-                    <td style="vertical-align: top;">${item.task_title}${segmentsDebug}</td>
+                    <td style="vertical-align: top;">${item.task_title}</td>
                     <td style="vertical-align: top;">${item.task_goal}</td>
                     <td style="vertical-align: top;">${formatDuration(item.execution_time_minutes)}</td>
                     <td>${activitiesHtml}</td>

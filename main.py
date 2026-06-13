@@ -230,6 +230,33 @@ async def get_user(
     return await user_to_response(user, db)
 
 
+@app.post("/api/users", response_model=UserResponse)
+async def create_user(
+    user_data: UserCreate,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    # 检查用户名是否已存在
+    existing = await db.execute(select(User).where(User.username == user_data.username))
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="用户名已存在")
+
+    user = User(
+        username=user_data.username,
+        password=get_password_hash(user_data.password),
+        name=user_data.name,
+        email=user_data.email,
+        department=user_data.department,
+        role=user_data.role,
+        superior_id=user_data.superior_id,
+        status=user_data.status
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return await user_to_response(user, db)
+
+
 @app.put("/api/users/{user_id}", response_model=UserResponse)
 async def update_user(
     user_id: int,

@@ -301,6 +301,7 @@
         function renderGanttChart(tasks) {
             const ganttContainer = document.getElementById('ganttChart');
             ganttContainer.innerHTML = '';
+            ganttContainer.style.overflowX = 'auto';
             
             if (tasks.length === 0) {
                 ganttContainer.innerHTML = '<div class="no-data">暂无任务</div>';
@@ -323,16 +324,34 @@
                 maxDate.setDate(maxDate.getDate() + 30);
             }
             
+            // 将日期规范化为当天的开始时间（00:00:00）
+            minDate = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
+            maxDate = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate());
+            
+            const totalDays = Math.round((maxDate - minDate) / (1000 * 60 * 60 * 24)) + 1;
+            const minCellWidth = 50;
+            const containerWidth = ganttContainer.offsetWidth || 800;
+            const calculatedContentWidth = totalDays * minCellWidth;
+            const contentWidth = Math.max(calculatedContentWidth, containerWidth);
+            const cellWidth = contentWidth / totalDays;
+            
+            // 创建可滚动内容容器
+            const scrollContent = document.createElement('div');
+            scrollContent.style.width = contentWidth + 'px';
+            scrollContent.style.minWidth = '100%';
+            
             // 生成日期刻度
             const dateScale = document.createElement('div');
             dateScale.className = 'gantt-date-scale';
             dateScale.style.display = 'flex';
             dateScale.style.borderBottom = '1px solid #ddd';
             dateScale.style.marginBottom = '10px';
+            dateScale.style.width = contentWidth + 'px';
+            dateScale.style.minWidth = '100%';
             
             for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
                 const dateItem = document.createElement('div');
-                dateItem.style.flex = '1';
+                dateItem.style.width = cellWidth + 'px';
                 dateItem.style.textAlign = 'center';
                 dateItem.style.fontSize = '12px';
                 dateItem.style.color = '#666';
@@ -340,66 +359,98 @@
                 dateItem.textContent = d.getMonth() + 1 + '/' + d.getDate();
                 dateScale.appendChild(dateItem);
             }
-            ganttContainer.appendChild(dateScale);
-            
-            const totalDays = (maxDate - minDate) / (1000 * 60 * 60 * 24);
+            scrollContent.appendChild(dateScale);
             
             // 生成任务行
             sortedTasks.forEach(task => {
                 const taskRow = document.createElement('div');
                 taskRow.className = 'gantt-task-row';
                 taskRow.style.display = 'flex';
-                taskRow.style.alignItems = 'center';
                 taskRow.style.borderBottom = '1px solid #f0f0f0';
-                taskRow.style.padding = '8px 0';
+                taskRow.style.padding = '5px 0';
+                taskRow.style.height = '40px';
+                taskRow.style.width = contentWidth + 'px';
+                taskRow.style.minWidth = '100%';
                 
-                // 任务名称
-                const taskName = document.createElement('div');
-                taskName.style.width = '200px';
-                taskName.style.padding = '0 10px';
-                taskName.style.fontSize = '14px';
-                taskName.style.whiteSpace = 'nowrap';
-                taskName.style.overflow = 'hidden';
-                taskName.style.textOverflow = 'ellipsis';
-                taskName.textContent = task.title;
-                taskRow.appendChild(taskName);
-                
-                // 甘特条
+                // 甘特条容器 - 填满整行
                 const ganttBarContainer = document.createElement('div');
-                ganttBarContainer.style.flex = '1';
                 ganttBarContainer.style.position = 'relative';
-                ganttBarContainer.style.height = '20px';
+                ganttBarContainer.style.height = '100%';
+                ganttBarContainer.style.width = contentWidth + 'px';
                 
-                const taskStartDate = task.start_date ? new Date(task.start_date) : minDate;
-                const taskEndDate = task.deadline ? new Date(task.deadline) : maxDate;
+                // 任务开始和结束日期
+                const taskStartDate = task.start_date ? new Date(task.start_date) : null;
+                const taskEndDate = task.deadline ? new Date(task.deadline) : null;
                 
-                const startDiff = (taskStartDate - minDate) / (1000 * 60 * 60 * 24);
-                const endDiff = (taskEndDate - minDate) / (1000 * 60 * 60 * 24);
+                // 规范化日期
+                const normalizedStartDate = taskStartDate ? new Date(taskStartDate.getFullYear(), taskStartDate.getMonth(), taskStartDate.getDate()) : null;
+                const normalizedEndDate = taskEndDate ? new Date(taskEndDate.getFullYear(), taskEndDate.getMonth(), taskEndDate.getDate()) : null;
                 
-                if (endDiff >= 0 && startDiff <= totalDays) {
-                    const left = Math.max(0, (startDiff / totalDays) * 100);
-                    const width = Math.min(100 - left, ((endDiff - startDiff) / totalDays) * 100);
+                // 计算进度条位置（对齐到日期中间）
+                let leftPos = 0;
+                let barWidth = contentWidth;
+                
+                if (normalizedStartDate && normalizedEndDate) {
+                    const startDiff = (normalizedStartDate - minDate) / (1000 * 60 * 60 * 24);
+                    const endDiff = (normalizedEndDate - minDate) / (1000 * 60 * 60 * 24);
                     
-                    if (width > 0) {
-                        const ganttBar = document.createElement('div');
-                        ganttBar.className = 'gantt-bar';
-                        ganttBar.style.position = 'absolute';
-                        ganttBar.style.left = left + '%';
-                        ganttBar.style.width = width + '%';
-                        ganttBar.style.height = '100%';
-                        ganttBar.style.backgroundColor = getStatusColor(task.status);
-                        ganttBar.style.borderRadius = '3px';
-                        ganttBar.style.opacity = '0.8';
-                        const startText = task.start_date ? '开始日期: ' + task.start_date + '\n' : '';
-                        const endText = task.deadline ? '截止日期: ' + task.deadline + '\n' : '';
-                        ganttBar.title = startText + endText + '进度: ' + task.progress + '%';
-                        ganttBarContainer.appendChild(ganttBar);
-                    }
+                    // 开始位置：开始日期的中间位置
+                    leftPos = (startDiff + 0.5) * cellWidth;
+                    // 结束位置：截止日期的中间位置
+                    const rightPos = (endDiff + 0.5) * cellWidth;
+                    barWidth = rightPos - leftPos;
+                } else if (normalizedStartDate) {
+                    const startDiff = (normalizedStartDate - minDate) / (1000 * 60 * 60 * 24);
+                    leftPos = (startDiff + 0.5) * cellWidth;
+                    barWidth = contentWidth - leftPos;
+                } else if (normalizedEndDate) {
+                    const endDiff = (normalizedEndDate - minDate) / (1000 * 60 * 60 * 24);
+                    barWidth = (endDiff + 0.5) * cellWidth;
                 }
                 
+                // 确保进度条在可见范围内
+                leftPos = Math.max(0, Math.min(contentWidth, leftPos));
+                barWidth = Math.max(10, Math.min(contentWidth - leftPos, barWidth));
+                
+                // 创建进度条
+                const ganttBar = document.createElement('div');
+                ganttBar.className = 'gantt-bar';
+                ganttBar.style.position = 'absolute';
+                ganttBar.style.left = leftPos + 'px';
+                ganttBar.style.width = barWidth + 'px';
+                ganttBar.style.height = '100%';
+                ganttBar.style.backgroundColor = getStatusColor(task.status);
+                ganttBar.style.borderRadius = '4px';
+                ganttBar.style.opacity = '0.85';
+                ganttBar.style.display = 'flex';
+                ganttBar.style.alignItems = 'center';
+                ganttBar.style.padding = '0 10px';
+                ganttBar.style.overflow = 'hidden';
+                ganttBar.style.cursor = 'pointer';
+                
+                // 任务名称放在进度条内部
+                const taskNameSpan = document.createElement('span');
+                taskNameSpan.style.fontSize = '13px';
+                taskNameSpan.style.color = 'white';
+                taskNameSpan.style.whiteSpace = 'nowrap';
+                taskNameSpan.style.overflow = 'hidden';
+                taskNameSpan.style.textOverflow = 'ellipsis';
+                taskNameSpan.style.fontWeight = '500';
+                taskNameSpan.style.textShadow = '0 1px 2px rgba(0,0,0,0.3)';
+                taskNameSpan.textContent = task.title;
+                ganttBar.appendChild(taskNameSpan);
+                
+                // 提示信息
+                const startText = task.start_date ? '开始日期: ' + task.start_date + '\n' : '';
+                const endText = task.deadline ? '截止日期: ' + task.deadline + '\n' : '';
+                ganttBar.title = startText + endText + '进度: ' + task.progress + '%';
+                
+                ganttBarContainer.appendChild(ganttBar);
                 taskRow.appendChild(ganttBarContainer);
-                ganttContainer.appendChild(taskRow);
+                scrollContent.appendChild(taskRow);
             });
+            
+            ganttContainer.appendChild(scrollContent);
         }
         function createTaskCard(task) {
             const now = new Date();

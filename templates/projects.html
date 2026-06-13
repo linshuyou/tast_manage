@@ -26,12 +26,14 @@
         .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
         .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
         .btn-secondary { background: #6c757d; color: white; }
-        .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px), 1fr); gap: 20px; }
-        .project-card { background: #f8f9fa; padding: 20px; border-radius: 8px; }
-        .project-card h3 { color: #333; margin-bottom: 10px; font-size: 16px; }
-        .project-card p { color: #666; font-size: 14px; margin-bottom: 15px; }
-        .project-meta { font-size: 12px; color: #999; margin-bottom: 10px; }
-        .member-tag { display: inline-block; padding: 4px 10px; background: #e8e8e8; border-radius: 15px; font-size: 12px; margin: 2px; }
+        .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        .project-card { background: linear-gradient(135deg, #f8f9ff 0%, #f5f6fa 100%); padding: 20px; border-radius: 8px; display: flex; flex-direction: column; gap: 12px; border-left: 4px solid #667eea; box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1); }
+        .project-card h3 { color: #667eea; font-size: 18px; margin: 0; font-weight: 600; }
+        .project-card p { color: #555; font-size: 14px; margin: 0; flex: 1; }
+        .project-meta { font-size: 12px; color: #888; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .project-members { display: flex; flex-wrap: wrap; gap: 6px; }
+        .member-tag { display: inline-block; padding: 4px 10px; background: rgba(102, 126, 234, 0.15); border-radius: 15px; font-size: 12px; color: #667eea; }
+        .project-actions { margin-top: auto; display: flex; justify-content: flex-end; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: white; }
         .no-data { text-align: center; padding: 40px; color: #999; }
         .loading { text-align: center; padding: 40px; color: #666; }
@@ -129,7 +131,7 @@
             if (!projects.length) { container.innerHTML = '<div class="no-data">暂无项目</div>'; return; }
             container.innerHTML = '<div class="project-grid">' + projects.map(p => {
                 const canEdit = currentUser.role === 'admin' || p.creator_id === currentUser.id;
-                return '<div class="project-card"><h3>' + p.name + '</h3><p>' + (p.description || '暂无描述') + '</p><div class="project-meta"><span class="badge" style="background:' + getStatusColor(p.status) + ';">' + getStatusName(p.status) + '</span>' + (p.start_time ? ' | 开始: ' + p.start_time : '') + (p.end_time ? ' | 结束: ' + p.end_time : '') + '</div><div class="project-members">' + (p.members.map(m => '<span class="member-tag">' + (m.user_name || '未知') + '</span>').join('') || '暂无成员') + '</div><div>' + (canEdit ? '<button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;margin-right:5px;" onclick="openProjectModal(' + p.id + ')">编辑</button>' : '') + '</div></div>';
+                return '<div class="project-card"><h3>' + p.name + '</h3><p>' + (p.description || '暂无描述') + '</p><div class="project-meta"><span class="badge" style="background:' + getStatusColor(p.status) + ';">' + getStatusName(p.status) + '</span>' + (p.start_time ? '<span>开始: ' + p.start_time + '</span>' : '') + (p.end_time ? '<span>结束: ' + p.end_time + '</span>' : '') + '</div><div class="project-members">' + (p.members.map(m => '<span class="member-tag">' + (m.user_name || '未知') + '</span>').join('') || '暂无成员') + '</div><div class="project-actions">' + (canEdit ? '<button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="openProjectModal(' + p.id + ')">编辑</button>' : '') + '</div></div>';
             }).join('') + '</div>';
         }
         async function openProjectModal(projectId = null) {
@@ -151,6 +153,21 @@
                 document.getElementById('projectModalTitle').textContent = '新建项目';
                 document.getElementById('projectForm').reset();
                 document.getElementById('projectId').value = '';
+                // 设置默认值：状态为"进行中"，开始时间为本月1日，结束时间为本月最后一天
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth();
+                const firstDay = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0);
+                const formatDate = (d) => {
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return y + '-' + m + '-' + day;
+                };
+                document.getElementById('projectStatus').value = 'ongoing';
+                document.getElementById('projectStartTime').value = formatDate(firstDay);
+                document.getElementById('projectEndTime').value = formatDate(lastDay);
             }
             document.getElementById('projectModal').classList.add('active');
         }
