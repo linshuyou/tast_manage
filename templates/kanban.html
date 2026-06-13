@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务看板</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .sidebar { width: 220px; background: white; position: fixed; top: 60px; left: 0; bottom: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.05); overflow-y: auto; }
+        .nav-item { padding: 15px 25px; color: #333; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { background: #f5f6fa; color: #667eea; }
+        .nav-item.active { background: #f5f6fa; color: #667eea; border-left-color: #667eea; }
+        .main-content { margin-left: 220px; margin-top: 60px; padding: 30px; }
+        .page-header { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .filter-item { display: flex; align-items: center; gap: 8px; }
+        .filter-item label { font-size: 14px; color: #666; }
+        .filter-item select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .kanban-board { display: flex; gap: 20px; }
+        .quadrant { flex: 1; min-height: 300px; position: relative; }
+        .quadrant h4 { margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid; }
+        .task-card { background: #f8f9fa; padding: 12px; border-radius: 5px; margin-bottom: 10px; cursor: pointer; transition: all 0.3s; }
+        .task-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .task-card .title { font-weight: 600; margin-bottom: 8px; color: #333; }
+        .task-card .info { font-size: 12px; color: #666; margin-bottom: 4px; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; color: white; }
+        .stats-container { margin-bottom: 20px; }
+        .executing-zone { min-height: 80px; background: #fff3e0; border: 2px dashed #f39c12; border-radius: 8px; padding: 15px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; transition: background-color 0.3s; }
+        .executing-zone.drag-over { background: #ffe0b2; }
+        .executing-zone .zone-label { width: 100%; text-align: center; font-size: 14px; color: #f39c12; margin-bottom: 10px; }
+        .executing-zone .task-card { flex: 1 1 0; min-width: 200px; }
+        .no-data { text-align: center; padding: 30px; color: #999; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .progress-bar-container { height: 6px; background: #e0e0e0; border-radius: 3px; margin: 8px 0; overflow: hidden; }
+        .progress-bar { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
+        .quadrant { transition: background-color 0.3s; }
+        .quadrant:hover { background: #f8f9fa; }
+        .task-card { transition: all 0.3s; }
+        .gantt-date-scale { overflow-x: auto; }
+        .gantt-task-row { overflow-x: auto; }
+        .gantt-bar:hover { opacity: 1; }
+        .filter-item-date { position: relative; display: flex; align-items: center; gap: 8px; }
+        .date-input-wrapper { position: relative; display: inline-block; }
+        .date-input { width: 36px; height: 32px; padding: 0; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; cursor: pointer; background: white; text-align: center; }
+        .date-input:focus { outline: none; border-color: #667eea; }
+        .calendar-icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; color: #666; font-size: 16px; }
+        .calendar-popup { position: absolute; top: 100%; left: 0; z-index: 99999; background: white; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); padding: 10px; display: none; min-width: 300px; }
+        .calendar-popup.active { display: block; }
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .calendar-nav { background: none; border: none; font-size: 18px; cursor: pointer; padding: 5px 10px; color: #666; }
+        .calendar-nav:hover { color: #667eea; }
+        .calendar-title { font-weight: 600; font-size: 14px; }
+        .calendar-title select { border: none; background: transparent; font-weight: 600; font-size: 14px; cursor: pointer; padding: 2px 5px; }
+        .calendar-title select:focus { outline: none; }
+        .calendar-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 5px; }
+        .calendar-weekday { text-align: center; font-size: 12px; color: #999; padding: 5px; }
+        .calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .calendar-day { text-align: center; padding: 8px; font-size: 14px; cursor: pointer; border-radius: 5px; transition: all 0.2s; }
+        .calendar-day:hover { background: #f0f0f0; }
+        .calendar-day.other-month { color: #ccc; }
+        .calendar-day.today { background: #e8f0fe; color: #667eea; font-weight: 600; }
+        .calendar-day.selected { background: #667eea; color: white; }
+        .calendar-day.range-start, .calendar-day.range-end { background: #667eea; color: white; }
+        .calendar-day.in-range { background: #e8f0fe; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>任务管理系统</h1>
+        <div class="header-right">
+            <span id="userName"></span>
+            <span onclick="logout()">退出登录</span>
+        </div>
+    </div>
+    <div class="sidebar">
+        <div class="nav-item active" data-page="kanban">任务看板</div>
+        <div class="nav-item" data-page="task-list">任务列表</div>
+        <div class="nav-item" data-page="work-summary">工作总结</div>
+        <div class="nav-item" data-page="projects">项目团队</div>
+        <div class="nav-item" data-page="users" id="navUsers">用户管理</div>
+        <div class="nav-item" data-page="settings">个人设置</div>
+    </div>
+    <div class="main-content">
+        <div class="page-header">
+            <h2>任务看板 </h2>
+            <button class="btn btn-primary" onclick="openNewTask()">+ 新建任务</button>
+        </div>
+        <div class="card">
+            <div class="filter-bar">
+                <div class="filter-item"><label>状态:</label><select id="filterStatus"><option value="">全部</option><option value="pending">待接收</option><option value="not_started">未开始</option><option value="in_progress">执行中</option><option value="suspended">挂起</option><option value="completed">已完成</option></select></div>
+                <div class="filter-item"><label>类型:</label><select id="filterType"><option value="">全部</option><option value="consult">咨询</option><option value="service">服务</option><option value="maintain">维护</option><option value="special">专项工作</option></select></div>
+                <div class="filter-item"><label>紧急程度:</label><select id="filterUrgency"><option value="">全部</option><option value="urgent">紧急</option><option value="normal">不紧急</option></select></div>
+                <div class="filter-item"><label>重要程度:</label><select id="filterImportance"><option value="">全部</option><option value="important">重要</option><option value="normal">不重要</option></select></div>
+                <div class="filter-item"><label>责任人:</label><select id="filterResponsible"><option value="">全部</option></select></div>
+                <div class="filter-item"><label>项目:</label><select id="filterProject"><option value="">全部</option></select></div>
+                <div class="filter-item"><label>日期:</label><select id="filterDateType"><option value="current_month">本月</option><option value="current_week">本周</option><option value="today">今天</option><option value="last_7_days">最近7天</option><option value="by_day">按天</option><option value="by_week">按周</option><option value="by_month">按月</option><option value="by_year">按年</option><option value="custom">自定义</option></select></div>
+                <div class="filter-item filter-item-date" id="dateRangeContainer">
+                    <div class="date-input-wrapper">
+                        <input type="text" class="date-input" id="dateInput">
+                        <span class="calendar-icon">📅</span>
+                    </div>
+                    <div><span id="dateRangeDisplay" style="font-size: 14px; color: #666; font-weight: normal;"></span></div>
+                    <div class="calendar-popup" id="calendarPopup">
+                        <div class="calendar-header">
+                            <button class="calendar-nav" id="calPrevMonth">&lt;</button>
+                            <div class="calendar-title">
+                                <select id="calYear"></select>年 <select id="calMonth"></select>月
+                            </div>
+                            <button class="calendar-nav" id="calNextMonth">&gt;</button>
+                        </div>
+                        <div class="calendar-weekdays">
+                            <div class="calendar-weekday">一</div>
+                            <div class="calendar-weekday">二</div>
+                            <div class="calendar-weekday">三</div>
+                            <div class="calendar-weekday">四</div>
+                            <div class="calendar-weekday">五</div>
+                            <div class="calendar-weekday">六</div>
+                            <div class="calendar-weekday">日</div>
+                        </div>
+                        <div class="calendar-days" id="calendarDays"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="statsLoading" class="loading">加载中...</div>
+        <div id="kanbanContainer" style="display:none;">
+            <div class="stats-container" id="statsContainer"></div>
+            <div class="kanban-board">
+                <div class="card quadrant" id="quadrant-1-container" data-urgency="urgent" data-importance="important"><h4 style="color:#e74c3c;border-color:#e74c3c;">紧急&重要</h4><div id="quadrant-1"></div></div>
+                <div class="card quadrant" id="quadrant-2-container" data-urgency="normal" data-importance="important"><h4 style="color:#f39c12;border-color:#f39c12;">重要&不紧急</h4><div id="quadrant-2"></div></div>
+                <div class="card quadrant" id="quadrant-3-container" data-urgency="urgent" data-importance="normal"><h4 style="color:#3498db;border-color:#3498db;">紧急&不重要</h4><div id="quadrant-3"></div></div>
+                <div class="card quadrant" id="quadrant-4-container" data-urgency="normal" data-importance="normal"><h4 style="color:#95a5a6;border-color:#95a5a6;">不紧急&不重要</h4><div id="quadrant-4"></div></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>计划时间线</h3>
+            <div id="ganttChart" style="width: 100%;"></div>
+        </div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        let allTasks = [];
+        let allProjects = [];
+        let allUsers = [];
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+                if (currentUser.role !== 'admin') document.getElementById('navUsers').style.display = 'none';
+                const [tasksData, projectsData, usersData, statsData] = await Promise.all([
+                    apiCall('/tasks'), apiCall('/projects'), apiCall('/users'), apiCall('/kanban/stats')
+                ]);
+                allTasks = tasksData.filter(t => !t.parent_id);
+                allProjects = projectsData;
+                allUsers = usersData;
+                const responsibleSelect = document.getElementById('filterResponsible');
+                allUsers.forEach(u => responsibleSelect.innerHTML += '<option value="' + u.id + '">' + u.name + '</option>');
+                const projectSelect = document.getElementById('filterProject');
+                allProjects.forEach(p => projectSelect.innerHTML += '<option value="' + p.id + '">' + p.name + '</option>');
+                document.getElementById('statsLoading').style.display = 'none';
+                document.getElementById('kanbanContainer').style.display = 'block';
+                initDateRange();
+                renderStats(statsData);
+                renderKanban();
+            } catch (error) { console.error('Failed to load:', error); }
+        }
+        function renderStats(stats) {
+            const container = document.getElementById('statsContainer');
+            const executingTasks = allTasks.filter(t => t.status === 'in_progress');
+            let tasksHtml = '<div class="zone-label">执行中 - 拖拽任务到此处开始执行</div>';
+            tasksHtml += executingTasks.map(t => createTaskCard(t)).join('');
+            container.innerHTML = '<div class="executing-zone" id="executingZone">' + tasksHtml + '</div>';
+            const zone = document.getElementById('executingZone');
+            zone.ondragover = onDragOver;
+            zone.ondragleave = onDragLeave;
+            zone.ondrop = onDrop;
+        }
+        
+        function onDragLeave(event) {
+            event.currentTarget.classList.remove('drag-over');
+        }
+        function sortTasksByStatusAndDeadline(tasks) {
+            const statusOrder = { 'in_progress': 1, 'suspended': 2, 'not_started': 3, 'pending': 4, 'completed': 5 };
+            return tasks.sort((a, b) => {
+                const statusDiff = (statusOrder[a.status] || 99) - (statusOrder[b.status] || 99);
+                if (statusDiff !== 0) return statusDiff;
+                if (a.deadline && b.deadline) {
+                    return new Date(a.deadline) - new Date(b.deadline);
+                }
+                if (a.deadline) return -1;
+                if (b.deadline) return 1;
+                return 0;
+            });
+        }
+        
+        function renderKanban() {
+            const status = document.getElementById('filterStatus').value;
+            const type = document.getElementById('filterType').value;
+            const urgency = document.getElementById('filterUrgency').value;
+            const importance = document.getElementById('filterImportance').value;
+            const responsible = document.getElementById('filterResponsible').value;
+            const project = document.getElementById('filterProject').value;
+            let filtered = [...allTasks];
+            if (status) filtered = filtered.filter(t => t.status === status);
+            if (type) filtered = filtered.filter(t => t.task_type === type);
+            if (urgency) filtered = filtered.filter(t => t.urgency === urgency);
+            if (importance) filtered = filtered.filter(t => t.importance === importance);
+            if (responsible) filtered = filtered.filter(t => t.responsible_id === parseInt(responsible));
+            if (project) filtered = filtered.filter(t => t.project_id === parseInt(project));
+            
+            const startDate = calendarState.tempStartDate;
+            const endDate = calendarState.tempEndDate;
+            if (startDate && endDate) {
+                filtered = filtered.filter(t => {
+                    const taskStartDate = t.start_date ? new Date(t.start_date) : null;
+                    const taskEndDate = t.completion_time ? new Date(t.completion_time) : null;
+                    //console.log(taskEndDate);
+                    if (taskEndDate && taskStartDate) {
+                        const taskStartDateOnly = new Date(taskStartDate.getFullYear(), taskStartDate.getMonth(), taskStartDate.getDate());
+                        const taskEndDateOnly = new Date(taskEndDate.getFullYear(), taskEndDate.getMonth(), taskEndDate.getDate());
+                        const rangeStartOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+                        const rangeEndOnly = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+                        
+                        if (taskStartDateOnly > rangeEndOnly) return false;
+                        if (taskEndDateOnly < rangeStartOnly) return false;
+                    } else if (taskEndDate) {
+                        const taskEndDateOnly = new Date(taskEndDate.getFullYear(), taskEndDate.getMonth(), taskEndDate.getDate());
+                        const rangeStartOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+                        
+                        if (taskEndDateOnly < rangeStartOnly) return false;
+                    } else if (taskStartDate) {
+                        const taskStartDateOnly = new Date(taskStartDate.getFullYear(), taskStartDate.getMonth(), taskStartDate.getDate());
+                        const rangeEndOnly = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+                        
+                        if (taskStartDateOnly > rangeEndOnly) return false;
+                    }
+                    return true;
+                });
+            }
+            
+            const q1 = filtered.filter(t => t.urgency === 'urgent' && t.importance === 'important');
+            const q2 = filtered.filter(t => t.urgency === 'normal' && t.importance === 'important');
+            const q3 = filtered.filter(t => t.urgency === 'urgent' && t.importance === 'normal');
+            const q4 = filtered.filter(t => t.urgency === 'normal' && t.importance === 'normal');
+            const quadrantData = [
+                { id: 'quadrant-1-container', tasks: sortTasksByStatusAndDeadline(q1) },
+                { id: 'quadrant-2-container', tasks: sortTasksByStatusAndDeadline(q2) },
+                { id: 'quadrant-3-container', tasks: sortTasksByStatusAndDeadline(q3) },
+                { id: 'quadrant-4-container', tasks: sortTasksByStatusAndDeadline(q4) }
+            ];
+            quadrantData.forEach(item => {
+                const container = document.getElementById(item.id);
+                const contentDiv = document.getElementById(item.id.replace('-container', ''));
+                contentDiv.innerHTML = item.tasks.length ? item.tasks.map(t => createTaskCard(t)).join('') : '<div class="no-data">暂无任务</div>';
+                container.ondragover = onDragOver;
+                container.ondragleave = onDragLeave;
+                container.ondrop = onDrop;
+            });
+            renderGanttChart(filtered);
+        }
+        
+        function sortTasksForGantt(tasks) {
+            const priorityOrder = { 'urgent_important': 1, 'normal_important': 2, 'urgent_normal': 3, 'normal_normal': 4 };
+            return tasks.sort((a, b) => {
+                const priorityA = (a.urgency === 'urgent' ? 'urgent' : 'normal') + '_' + (a.importance === 'important' ? 'important' : 'normal');
+                const priorityB = (b.urgency === 'urgent' ? 'urgent' : 'normal') + '_' + (b.importance === 'important' ? 'important' : 'normal');
+                const priorityDiff = (priorityOrder[priorityA] || 99) - (priorityOrder[priorityB] || 99);
+                if (priorityDiff !== 0) return priorityDiff;
+                if (a.deadline && b.deadline) {
+                    return new Date(a.deadline) - new Date(b.deadline);
+                }
+                if (a.deadline) return -1;
+                if (b.deadline) return 1;
+                return 0;
+            });
+        }
+        
+        function renderGanttChart(tasks) {
+            const ganttContainer = document.getElementById('ganttChart');
+            ganttContainer.innerHTML = '';
+            
+            if (tasks.length === 0) {
+                ganttContainer.innerHTML = '<div class="no-data">暂无任务</div>';
+                return;
+            }
+            
+            // 按优先级和截止时间排序
+            const sortedTasks = sortTasksForGantt(tasks);
+            
+            // 使用与看板相同的日期范围
+            let minDate = calendarState.tempStartDate;
+            let maxDate = calendarState.tempEndDate;
+            
+            // 如果没有设置日期范围，使用默认值
+            if (!minDate || !maxDate) {
+                const today = new Date();
+                minDate = new Date(today);
+                minDate.setDate(minDate.getDate() - 7);
+                maxDate = new Date(today);
+                maxDate.setDate(maxDate.getDate() + 30);
+            }
+            
+            // 生成日期刻度
+            const dateScale = document.createElement('div');
+            dateScale.className = 'gantt-date-scale';
+            dateScale.style.display = 'flex';
+            dateScale.style.borderBottom = '1px solid #ddd';
+            dateScale.style.marginBottom = '10px';
+            
+            for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
+                const dateItem = document.createElement('div');
+                dateItem.style.flex = '1';
+                dateItem.style.textAlign = 'center';
+                dateItem.style.fontSize = '12px';
+                dateItem.style.color = '#666';
+                dateItem.style.padding = '5px';
+                dateItem.textContent = d.getMonth() + 1 + '/' + d.getDate();
+                dateScale.appendChild(dateItem);
+            }
+            ganttContainer.appendChild(dateScale);
+            
+            const totalDays = (maxDate - minDate) / (1000 * 60 * 60 * 24);
+            
+            // 生成任务行
+            sortedTasks.forEach(task => {
+                const taskRow = document.createElement('div');
+                taskRow.className = 'gantt-task-row';
+                taskRow.style.display = 'flex';
+                taskRow.style.alignItems = 'center';
+                taskRow.style.borderBottom = '1px solid #f0f0f0';
+                taskRow.style.padding = '8px 0';
+                
+                // 任务名称
+                const taskName = document.createElement('div');
+                taskName.style.width = '200px';
+                taskName.style.padding = '0 10px';
+                taskName.style.fontSize = '14px';
+                taskName.style.whiteSpace = 'nowrap';
+                taskName.style.overflow = 'hidden';
+                taskName.style.textOverflow = 'ellipsis';
+                taskName.textContent = task.title;
+                taskRow.appendChild(taskName);
+                
+                // 甘特条
+                const ganttBarContainer = document.createElement('div');
+                ganttBarContainer.style.flex = '1';
+                ganttBarContainer.style.position = 'relative';
+                ganttBarContainer.style.height = '20px';
+                
+                const taskStartDate = task.start_date ? new Date(task.start_date) : minDate;
+                const taskEndDate = task.deadline ? new Date(task.deadline) : maxDate;
+                
+                const startDiff = (taskStartDate - minDate) / (1000 * 60 * 60 * 24);
+                const endDiff = (taskEndDate - minDate) / (1000 * 60 * 60 * 24);
+                
+                if (endDiff >= 0 && startDiff <= totalDays) {
+                    const left = Math.max(0, (startDiff / totalDays) * 100);
+                    const width = Math.min(100 - left, ((endDiff - startDiff) / totalDays) * 100);
+                    
+                    if (width > 0) {
+                        const ganttBar = document.createElement('div');
+                        ganttBar.className = 'gantt-bar';
+                        ganttBar.style.position = 'absolute';
+                        ganttBar.style.left = left + '%';
+                        ganttBar.style.width = width + '%';
+                        ganttBar.style.height = '100%';
+                        ganttBar.style.backgroundColor = getStatusColor(task.status);
+                        ganttBar.style.borderRadius = '3px';
+                        ganttBar.style.opacity = '0.8';
+                        const startText = task.start_date ? '开始日期: ' + task.start_date + '\n' : '';
+                        const endText = task.deadline ? '截止日期: ' + task.deadline + '\n' : '';
+                        ganttBar.title = startText + endText + '进度: ' + task.progress + '%';
+                        ganttBarContainer.appendChild(ganttBar);
+                    }
+                }
+                
+                taskRow.appendChild(ganttBarContainer);
+                ganttContainer.appendChild(taskRow);
+            });
+        }
+        function createTaskCard(task) {
+            const now = new Date();
+            const deadline = task.deadline ? new Date(task.deadline) : null;
+            let remainingText = '无截止时间';
+            if (deadline) {
+                const diffMs = deadline - now;
+                const diffDays = Math.floor(diffMs / (1000*60*60*24));
+                const diffHours = Math.floor((diffMs % (1000*60*60*24)) / (1000*60*60));
+                if (diffMs >= 0) {
+                    remainingText = '剩余' + diffDays + '天' + (diffHours > 0 ? diffHours + '小时' : '');
+                } else {
+                    const absDays = Math.floor(Math.abs(diffMs) / (1000*60*60*24));
+                    const absHours = Math.floor((Math.abs(diffMs) % (1000*60*60*24)) / (1000*60*60));
+                    remainingText = '已逾期' + absDays + '天' + (absHours > 0 ? absHours + '小时' : '');
+                }
+            }
+            return '<div class="task-card" draggable="true" ondragstart="onDragStart(event, ' + task.id + ')" onclick="window.location.href=\'/templates/task-detail.html?id=' + task.id + '\'">' +
+                '<div class="title">' + task.title + '</div>' +
+                '<div class="info"><span class="badge" style="background:#3498db;">' + getTypeName(task.task_type) + '</span> <span class="badge" style="background:' + getStatusColor(task.status) + ';">' + getStatusName(task.status) + '</span></div>' +
+                '<div class="info">进度: ' + task.progress + '% | ' + remainingText + '</div>' +
+                '<div class="progress-bar-container">' +
+                '<div class="progress-bar" style="width: ' + task.progress + '%; background: ' + getStatusColor(task.status) + ';"></div>' +
+                '</div>' +
+                '<div class="info">责任人: ' + (task.responsible_name || '未指定') + '</div></div>';
+        }
+        ['filterStatus', 'filterType', 'filterUrgency', 'filterImportance', 'filterResponsible', 'filterProject'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', renderKanban);
+        });
+        function openNewTask() { window.location.href = '/templates/task-new.html'; }
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                window.location.href = '/templates/' + item.dataset.page + '.html';
+            });
+        });
+        function getStatusName(s) { return { pending: '待接收', not_started: '未开始', in_progress: '执行中', suspended: '挂起', completed: '已完成' }[s] || s; }
+        function getStatusColor(s) { return { pending: '#95a5a6', not_started: '#3498db', in_progress: '#f39c12', suspended: '#9b59b6', completed: '#27ae60' }[s] || '#95a5a6'; }
+        function getTypeName(t) { return { consult: '咨询', service: '服务', maintain: '维护', special: '专项工作' }[t] || t; }
+        
+        // 日期范围筛选相关变量
+        let calendarState = {
+            currentYear: new Date().getFullYear(),
+            currentMonth: new Date().getMonth(),
+            selectingStart: true,
+            tempStartDate: null,
+            tempEndDate: null,
+            activeInput: 'start'
+        };
+        
+        function initDateRange() {
+            setCurrentMonthRange();
+            updateDateRangeDisplay();
+        }
+        
+        function setCurrentMonthRange() {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), now.getMonth(), 1);
+            const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            calendarState.tempStartDate = start;
+            calendarState.tempEndDate = end;
+        }
+        
+        function updateDateRangeDisplay() {
+            const display = document.getElementById('dateRangeDisplay');
+            if (calendarState.tempStartDate && calendarState.tempEndDate) {
+                display.textContent = '(' + formatDate(calendarState.tempStartDate) + ' 至 ' + formatDate(calendarState.tempEndDate) + ')';
+            } else {
+                display.textContent = '';
+            }
+        }
+        
+        function formatDate(date) {
+            if (!date) return '';
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return y + '-' + m + '-' + d;
+        }
+        
+        function parseDate(dateStr) {
+            if (!dateStr) return null;
+            const parts = dateStr.split('-');
+            return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        }
+        
+        function renderCalendar() {
+            const yearSelect = document.getElementById('calYear');
+            const monthSelect = document.getElementById('calMonth');
+            const daysContainer = document.getElementById('calendarDays');
+            
+            const currentYear = calendarState.currentYear;
+            const currentMonth = calendarState.currentMonth;
+            
+            yearSelect.innerHTML = '';
+            monthSelect.innerHTML = '';
+            
+            for (let y = currentYear - 10; y <= currentYear + 10; y++) {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                if (y === currentYear) opt.selected = true;
+                yearSelect.appendChild(opt);
+            }
+            
+            for (let m = 0; m < 12; m++) {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m + 1;
+                if (m === currentMonth) opt.selected = true;
+                monthSelect.appendChild(opt);
+            }
+            
+            const firstDay = new Date(currentYear, currentMonth, 1);
+            const lastDay = new Date(currentYear, currentMonth + 1, 0);
+            const startDayOfWeek = (firstDay.getDay() + 6) % 7;
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            daysContainer.innerHTML = '';
+            
+            for (let i = 0; i < startDayOfWeek; i++) {
+                const prevDate = new Date(currentYear, currentMonth, -startDayOfWeek + i + 1);
+                const dayEl = createDayElement(prevDate, true, today);
+                daysContainer.appendChild(dayEl);
+            }
+            
+            for (let d = 1; d <= lastDay.getDate(); d++) {
+                const date = new Date(currentYear, currentMonth, d);
+                const dayEl = createDayElement(date, false, today);
+                daysContainer.appendChild(dayEl);
+            }
+            
+            const totalCells = startDayOfWeek + lastDay.getDate();
+            const remainingCells = 42 - totalCells;
+            for (let i = 1; i <= remainingCells; i++) {
+                const nextDate = new Date(currentYear, currentMonth + 1, i);
+                const dayEl = createDayElement(nextDate, true, today);
+                daysContainer.appendChild(dayEl);
+            }
+        }
+        
+        function createDayElement(date, isOtherMonth, today) {
+            const dayEl = document.createElement('div');
+            dayEl.className = 'calendar-day';
+            dayEl.textContent = date.getDate();
+            
+            if (isOtherMonth) {
+                dayEl.classList.add('other-month');
+            }
+            
+            if (date.getTime() === today.getTime()) {
+                dayEl.classList.add('today');
+            }
+            
+            if (calendarState.tempStartDate && date.getTime() === calendarState.tempStartDate.getTime()) {
+                dayEl.classList.add('range-start');
+            }
+            
+            if (calendarState.tempEndDate && date.getTime() === calendarState.tempEndDate.getTime()) {
+                dayEl.classList.add('range-end');
+            }
+            
+            if (calendarState.tempStartDate && calendarState.tempEndDate && 
+                date > calendarState.tempStartDate && date < calendarState.tempEndDate) {
+                dayEl.classList.add('in-range');
+            }
+            
+            dayEl.addEventListener('click', () => handleDateClick(date));
+            return dayEl;
+        }
+        
+        function handleDateClick(date) {
+            const filterDateType = document.getElementById('filterDateType').value;
+            
+            if (filterDateType === 'custom') {
+                if (calendarState.selectingStart) {
+                    calendarState.tempStartDate = date;
+                    calendarState.selectingStart = false;
+                    calendarState.activeInput = 'end';
+                } else {
+                    if (date < calendarState.tempStartDate) {
+                        calendarState.tempEndDate = calendarState.tempStartDate;
+                        calendarState.tempStartDate = date;
+                    } else {
+                        calendarState.tempEndDate = date;
+                    }
+                    calendarState.selectingStart = true;
+                    calendarState.activeInput = 'start';
+                    closeCalendar();
+                    updateDateRangeDisplay();
+                    renderKanban();
+                }
+            } else if (['by_day', 'by_week', 'by_month', 'by_year'].includes(filterDateType)) {
+                calculateDateRangeByType(filterDateType, date);
+            }
+        }
+        
+        function calculateDateRangeByType(type, date) {
+            let start, end;
+            const d = new Date(date);
+            
+            switch (type) {
+                case 'by_day':
+                    start = new Date(d);
+                    end = new Date(d);
+                    break;
+                case 'by_week':
+                    const dayOfWeek = d.getDay();
+                    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+                    start = new Date(d);
+                    start.setDate(d.getDate() - diffToMonday);
+                    end = new Date(start);
+                    end.setDate(start.getDate() + 6);
+                    break;
+                case 'by_month':
+                    start = new Date(d.getFullYear(), d.getMonth(), 1);
+                    end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+                    break;
+                case 'by_year':
+                    start = new Date(d.getFullYear(), 0, 1);
+                    end = new Date(d.getFullYear(), 11, 31);
+                    break;
+            }
+            
+            calendarState.tempStartDate = start;
+            calendarState.tempEndDate = end;
+            updateDateRangeDisplay();
+            closeCalendar();
+            renderKanban();
+        }
+        
+        function applyDateFilterPreset(type) {
+            const now = new Date();
+            let start, end;
+            
+            switch (type) {
+                case 'current_month':
+                    start = new Date(now.getFullYear(), now.getMonth(), 1);
+                    end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                    break;
+                case 'current_week':
+                    const dayOfWeek = now.getDay();
+                    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+                    start = new Date(now);
+                    start.setDate(now.getDate() - diffToMonday);
+                    end = new Date(start);
+                    end.setDate(start.getDate() + 6);
+                    break;
+                case 'today':
+                    start = new Date(now);
+                    end = new Date(now);
+                    break;
+                case 'last_7_days':
+                    start = new Date(now);
+                    start.setDate(now.getDate() - 6);
+                    end = new Date(now);
+                    break;
+                default:
+                    return;
+            }
+            
+            calendarState.tempStartDate = start;
+            calendarState.tempEndDate = end;
+            updateDateRangeDisplay();
+            renderKanban();
+        }
+        
+        function openCalendar() {
+            const popup = document.getElementById('calendarPopup');
+            if (popup) {
+                popup.classList.add('active');
+                renderCalendar();
+            }
+        }
+        
+        function closeCalendar() {
+            document.getElementById('calendarPopup').classList.remove('active');
+            calendarState.selectingStart = true;
+        }
+        
+        document.getElementById('calPrevMonth').addEventListener('click', (e) => {
+            e.stopPropagation();
+            calendarState.currentMonth--;
+            if (calendarState.currentMonth < 0) {
+                calendarState.currentMonth = 11;
+                calendarState.currentYear--;
+            }
+            renderCalendar();
+        });
+        
+        document.getElementById('calNextMonth').addEventListener('click', (e) => {
+            e.stopPropagation();
+            calendarState.currentMonth++;
+            if (calendarState.currentMonth > 11) {
+                calendarState.currentMonth = 0;
+                calendarState.currentYear++;
+            }
+            renderCalendar();
+        });
+        
+        document.getElementById('calYear').addEventListener('change', (e) => {
+            calendarState.currentYear = parseInt(e.target.value);
+            renderCalendar();
+        });
+        
+        document.getElementById('calMonth').addEventListener('change', (e) => {
+            calendarState.currentMonth = parseInt(e.target.value);
+            renderCalendar();
+        });
+        
+        document.getElementById('dateInput').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const filterType = document.getElementById('filterDateType').value;
+            if (['by_day', 'by_week', 'by_month', 'by_year', 'custom'].includes(filterType)) {
+                openCalendar();
+            }
+        });
+        
+        document.addEventListener('click', (e) => {
+            const container = document.getElementById('dateRangeContainer');
+            if (container && !container.contains(e.target)) {
+                closeCalendar();
+            }
+        });
+        
+        document.getElementById('filterDateType').addEventListener('change', (e) => {
+            const type = e.target.value;
+            if (['current_month', 'current_week', 'today', 'last_7_days'].includes(type)) {
+                closeCalendar();
+                applyDateFilterPreset(type);
+            } else if (['by_day', 'by_week', 'by_month', 'by_year', 'custom'].includes(type)) {
+                if (type === 'custom') {
+                    calendarState.selectingStart = true;
+                    calendarState.tempStartDate = null;
+                    calendarState.tempEndDate = null;
+                }
+            }
+        });
+        
+        // 拖拽相关事件处理
+        let draggedTaskId = null;
+        let draggedFromExecutingZone = false;
+        
+        function onDragStart(event, taskId) {
+            draggedTaskId = taskId;
+            draggedFromExecutingZone = event.currentTarget.closest('#executingZone') !== null;
+            event.dataTransfer.setData('text/plain', taskId);
+            event.currentTarget.style.opacity = '0.5';
+        }
+        
+        function onDragOver(event) {
+            event.preventDefault();
+            event.currentTarget.classList.add('drag-over');
+        }
+        
+        function onDrop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            const taskId = parseInt(event.dataTransfer.getData('text/plain'));
+            
+            if (event.currentTarget.id === 'executingZone' || event.currentTarget.closest('#executingZone')) {
+                updateTaskStatus(taskId, 'in_progress');
+            } else {
+                const urgency = event.currentTarget.getAttribute('data-urgency');
+                const importance = event.currentTarget.getAttribute('data-importance');
+                if (urgency && importance) {
+                    if (draggedFromExecutingZone) {
+                        // 从执行中区域拖出到四象限，更新优先级和状态为挂起
+                        updateTaskPriorityAndStatus(taskId, urgency, importance, 'suspended');
+                    } else {
+                        // 从四象限拖到四象限，只更新优先级，不改变状态
+                        updateTaskPriority(taskId, urgency, importance);
+                    }
+                }
+            }
+            // 重置拖拽状态
+            draggedTaskId = null;
+            draggedFromExecutingZone = false;
+        }
+        
+        // 监听拖拽结束事件
+        document.addEventListener('dragend', function(event) {
+            // 重置拖拽状态
+            draggedTaskId = null;
+            draggedFromExecutingZone = false;
+        });
+        
+        // 更新任务优先级
+        async function updateTaskPriority(taskId, urgency, importance) {
+            try {
+                const task = allTasks.find(t => t.id === taskId);
+                const oldUrgency = task ? task.urgency : '';
+                const oldImportance = task ? task.importance : '';
+                
+                await apiCall('/tasks/' + taskId, {
+                    method: 'PUT',
+                    body: JSON.stringify({ urgency, importance })
+                });
+                
+                const urgencyMap = { urgent: '紧急', normal: '不紧急' };
+                const importanceMap = { important: '重要', normal: '不重要' };
+                
+                const changes = [];
+                if (oldUrgency !== urgency) {
+                    changes.push(`紧急程度: ${urgencyMap[oldUrgency] || oldUrgency} → ${urgencyMap[urgency] || urgency}`);
+                }
+                if (oldImportance !== importance) {
+                    changes.push(`重要程度: ${importanceMap[oldImportance] || oldImportance} → ${importanceMap[importance] || importance}`);
+                }
+                
+                if (changes.length > 0) {
+                    await apiCall('/tasks/' + taskId + '/activities', {
+                        method: 'POST',
+                        body: JSON.stringify({ content: changes.join('; '), activity_type: 'change' })
+                    });
+                }
+                
+                const tasksData = await apiCall('/tasks');
+                allTasks = tasksData.filter(t => !t.parent_id);
+                renderKanban();
+            } catch (error) {
+                console.error('Failed to update task priority:', error);
+            }
+        }
+        
+        // 更新任务优先级和状态
+        async function updateTaskPriorityAndStatus(taskId, urgency, importance, status) {
+            try {
+                const task = allTasks.find(t => t.id === taskId);
+                const oldUrgency = task ? task.urgency : '';
+                const oldImportance = task ? task.importance : '';
+                const oldStatus = task ? task.status : '';
+                
+                await apiCall('/tasks/' + taskId, {
+                    method: 'PUT',
+                    body: JSON.stringify({ urgency, importance, status })
+                });
+                
+                const urgencyMap = { urgent: '紧急', normal: '不紧急' };
+                const importanceMap = { important: '重要', normal: '不重要' };
+                const statusMap = { pending: '待接收', not_started: '未开始', in_progress: '执行中', suspended: '挂起', completed: '已完成' };
+                
+                const changes = [];
+                if (oldUrgency !== urgency) {
+                    changes.push(`紧急程度: ${urgencyMap[oldUrgency] || oldUrgency} → ${urgencyMap[urgency] || urgency}`);
+                }
+                if (oldImportance !== importance) {
+                    changes.push(`重要程度: ${importanceMap[oldImportance] || oldImportance} → ${importanceMap[importance] || importance}`);
+                }
+                if (oldStatus !== status) {
+                    changes.push(`任务状态: ${statusMap[oldStatus] || oldStatus} → ${statusMap[status] || status}`);
+                }
+                
+                if (changes.length > 0) {
+                    await apiCall('/tasks/' + taskId + '/activities', {
+                        method: 'POST',
+                        body: JSON.stringify({ content: changes.join('; '), activity_type: 'change' })
+                    });
+                }
+                
+                const tasksData = await apiCall('/tasks');
+                allTasks = tasksData.filter(t => !t.parent_id);
+                renderKanban();
+                const statsData = await apiCall('/kanban/stats');
+                renderStats(statsData);
+            } catch (error) {
+                console.error('Failed to update task:', error);
+            }
+        }
+        
+        // 更新任务状态
+        async function updateTaskStatus(taskId, status) {
+            try {
+                const task = allTasks.find(t => t.id === taskId);
+                const oldStatus = task ? task.status : '';
+                
+                await apiCall('/tasks/' + taskId, {
+                    method: 'PUT',
+                    body: JSON.stringify({ status })
+                });
+                
+                const statusMap = { pending: '待接收', not_started: '未开始', in_progress: '执行中', suspended: '挂起', completed: '已完成' };
+                
+                if (oldStatus !== status) {
+                    const activityContent = `任务状态: ${statusMap[oldStatus] || oldStatus} → ${statusMap[status] || status}`;
+                    await apiCall('/tasks/' + taskId + '/activities', {
+                        method: 'POST',
+                        body: JSON.stringify({ content: activityContent, activity_type: 'change' })
+                    });
+                }
+                
+                const tasksData = await apiCall('/tasks');
+                allTasks = tasksData.filter(t => !t.parent_id);
+                renderKanban();
+                const statsData = await apiCall('/kanban/stats');
+                renderStats(statsData);
+            } catch (error) {
+                console.error('Failed to update task status:', error);
+            }
+        }
+        
+        
+        
+        init();
+    </script>
+</body>
+</html>

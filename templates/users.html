@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .sidebar { width: 220px; background: white; position: fixed; top: 60px; left: 0; bottom: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.05); overflow-y: auto; }
+        .nav-item { padding: 15px 25px; color: #333; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { background: #f5f6fa; color: #667eea; }
+        .nav-item.active { background: #f5f6fa; color: #667eea; border-left-color: #667eea; }
+        .main-content { margin-left: 220px; margin-top: 60px; padding: 30px; }
+        .page-header { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .filter-item { display: flex; align-items: center; gap: 8px; }
+        .filter-item label { font-size: 14px; color: #666; }
+        .filter-item select, .filter-item input { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .user-table { width: 100%; border-collapse: collapse; }
+        .user-table th, .user-table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        .user-table th { background: #f8f9fa; font-weight: 600; color: #333; }
+        .user-table tr:hover { background: #f5f6fa; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: white; }
+        .no-data { text-align: center; padding: 40px; color: #999; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 30px; border-radius: 10px; width: 500px; max-width: 90%; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 18px; color: #333; }
+        .modal-close { cursor: pointer; font-size: 24px; color: #999; }
+        .form-row { margin-bottom: 15px; }
+        .form-row label { display: block; margin-bottom: 5px; color: #333; font-size: 14px; }
+        .form-row input, .form-row select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="header"><h1>任务管理系统</h1><div class="header-right"><span id="userName"></span><span onclick="logout()">退出登录</span></div></div>
+    <div class="sidebar">
+        <div class="nav-item" data-page="kanban">任务看板</div>
+        <div class="nav-item" data-page="task-list">任务列表</div>
+        <div class="nav-item" data-page="work-summary">工作总结</div>
+        <div class="nav-item" data-page="projects">项目团队</div>
+        <div class="nav-item active" data-page="users">用户管理</div>
+        <div class="nav-item" data-page="settings">个人设置</div>
+    </div>
+    <div class="main-content">
+        <div class="page-header"><h2>用户管理</h2></div>
+        <div class="card">
+            <div class="filter-bar">
+                <div class="filter-item"><input type="text" id="searchInput" placeholder="搜索用户名/姓名/邮箱..." oninput="filterUsers()"></div>
+                <div class="filter-item"><label>状态:</label><select id="filterStatus" onchange="filterUsers()"><option value="">全部</option><option value="active">启用</option><option value="disabled">禁用</option></select></div>
+            </div>
+        </div>
+        <div id="userLoading" class="loading">加载中...</div>
+        <div class="card" id="userContainer"></div>
+    </div>
+    <div class="modal" id="userModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3 id="userModalTitle">编辑用户</h3><span class="modal-close" onclick="closeUserModal()">&times;</span></div>
+            <form id="userForm">
+                <input type="hidden" id="userId">
+                <div class="form-row"><label>用户名</label><input type="text" id="userUsername" disabled></div>
+                <div class="form-row"><label>姓名</label><input type="text" id="userNameInput"></div>
+                <div class="form-row"><label>邮箱</label><input type="email" id="userEmail"></div>
+                <div class="form-row"><label>部门</label><input type="text" id="userDepartment"></div>
+                <div class="form-row"><label>角色</label><select id="userRole"><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
+                <div class="form-row"><label>状态</label><select id="userStatus"><option value="active">启用</option><option value="disabled">禁用</option></select></div>
+                <div class="form-row"><label>新密码 (留空则不修改)</label><input type="password" id="userNewPassword" placeholder="请输入新密码"></div>
+                <div style="margin-top:20px;display:flex;gap:10px;"><button type="submit" class="btn btn-primary">保存</button><button type="button" class="btn btn-secondary" onclick="closeUserModal()">取消</button></div>
+            </form>
+        </div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        let allUsers = [];
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+                if (currentUser.role !== 'admin') {
+                    alert('您没有权限访问此页面');
+                    window.location.href = '/templates/kanban.html';
+                    return;
+                }
+                allUsers = await apiCall('/users');
+                document.getElementById('userLoading').style.display = 'none';
+                renderUsers(allUsers);
+            } catch (error) { document.getElementById('userContainer').innerHTML = '<div class="error-msg">加载失败: ' + error.message + '</div>'; }
+        }
+        function filterUsers() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const status = document.getElementById('filterStatus').value;
+            let filtered = [...allUsers];
+            if (search) filtered = filtered.filter(u => u.username.toLowerCase().includes(search) || (u.name && u.name.toLowerCase().includes(search)) || (u.email && u.email.toLowerCase().includes(search)));
+            if (status) filtered = filtered.filter(u => u.status === status);
+            renderUsers(filtered);
+        }
+        function renderUsers(users) {
+            const container = document.getElementById('userContainer');
+            if (!users.length) { container.innerHTML = '<div class="no-data">暂无用户</div>'; return; }
+            container.innerHTML = '<table class="user-table"><thead><tr><th>用户名</th><th>姓名</th><th>邮箱</th><th>部门</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody>' + users.map(u => '<tr><td>' + u.username + '</td><td>' + (u.name || '-') + '</td><td>' + (u.email || '-') + '</td><td>' + (u.department || '-') + '</td><td><span class="badge" style="background:' + (u.role === 'admin' ? '#e74c3c' : '#3498db') + ';">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td><td><span class="badge" style="background:' + (u.status === 'active' ? '#27ae60' : '#95a5a6') + ';">' + (u.status === 'active' ? '启用' : '禁用') + '</span></td><td><button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="openUserModal(' + u.id + ')">编辑</button></td></tr>').join('') + '</tbody></table>';
+        }
+        async function openUserModal(userId) {
+            const user = allUsers.find(u => u.id === userId);
+            if (!user) return;
+            document.getElementById('userModalTitle').textContent = '编辑用户 - ' + user.username;
+            document.getElementById('userId').value = user.id;
+            document.getElementById('userUsername').value = user.username;
+            document.getElementById('userNameInput').value = user.name || '';
+            document.getElementById('userEmail').value = user.email || '';
+            document.getElementById('userDepartment').value = user.department || '';
+            document.getElementById('userRole').value = user.role;
+            document.getElementById('userStatus').value = user.status;
+            document.getElementById('userNewPassword').value = '';
+            document.getElementById('userModal').classList.add('active');
+        }
+        function closeUserModal() { document.getElementById('userModal').classList.remove('active'); }
+        document.getElementById('userForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userId = document.getElementById('userId').value;
+            const data = { name: document.getElementById('userNameInput').value, email: document.getElementById('userEmail').value, department: document.getElementById('userDepartment').value, role: document.getElementById('userRole').value, status: document.getElementById('userStatus').value };
+            const newPassword = document.getElementById('userNewPassword').value;
+            if (newPassword) data.new_password = newPassword;
+            try {
+                await apiCall('/users/' + userId, { method: 'PUT', body: JSON.stringify(data) });
+                closeUserModal();
+                allUsers = await apiCall('/users');
+                renderUsers(allUsers);
+                alert('保存成功');
+            } catch (error) { alert('保存失败: ' + error.message); }
+        });
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                window.location.href = '/templates/' + item.dataset.page + '.html';
+            });
+        });
+        init();
+    </script>
+</body>
+</html>

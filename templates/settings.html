@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人设置</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .sidebar { width: 220px; background: white; position: fixed; top: 60px; left: 0; bottom: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.05); overflow-y: auto; }
+        .nav-item { padding: 15px 25px; color: #333; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { background: #f5f6fa; color: #667eea; }
+        .nav-item.active { background: #f5f6fa; color: #667eea; border-left-color: #667eea; }
+        .main-content { margin-left: 220px; margin-top: 60px; padding: 30px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card h3 { font-size: 16px; color: #333; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        .form-row { margin-bottom: 20px; }
+        .form-row label { display: block; margin-bottom: 8px; color: #333; font-size: 14px; font-weight: 500; }
+        .form-row input, .form-row select { width: 100%; max-width: 400px; padding: 10px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; transition: border-color 0.3s; }
+        .form-row input:focus, .form-row select:focus { outline: none; border-color: #667eea; }
+        .form-row .hint { font-size: 12px; color: #999; margin-top: 5px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .btn-secondary { background: #6c757d; color: white; }
+        .switch-row { display: flex; align-items: center; justify-content: space-between; max-width: 400px; margin-bottom: 15px; }
+        .switch-row label { font-size: 14px; color: #333; }
+        .switch { position: relative; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: 0.3s; border-radius: 26px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: 0.3s; border-radius: 50%; }
+        input:checked + .slider { background-color: #667eea; }
+        input:checked + .slider:before { transform: translateX(24px); }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .success-msg { background: #d4edda; color: #155724; padding: 12px 20px; border-radius: 5px; margin-bottom: 20px; display: none; }
+        .error-msg { background: #f8d7da; color: #721c24; padding: 12px 20px; border-radius: 5px; margin-bottom: 20px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="header"><h1>任务管理系统</h1><div class="header-right"><span id="userName"></span><span onclick="logout()">退出登录</span></div></div>
+    <div class="sidebar">
+        <div class="nav-item" data-page="kanban">任务看板</div>
+        <div class="nav-item" data-page="task-list">任务列表</div>
+        <div class="nav-item" data-page="work-summary">工作总结</div>
+        <div class="nav-item" data-page="projects">项目团队</div>
+        <div class="nav-item" data-page="users" id="navUsers">用户管理</div>
+        <div class="nav-item active" data-page="settings">个人设置</div>
+    </div>
+    <div class="main-content">
+        <div class="page-header"><h2>个人设置</h2></div>
+        <div id="successMsg" class="success-msg"></div>
+        <div id="errorMsg" class="error-msg"></div>
+        <div class="card">
+            <h3>基本信息</h3>
+            <form id="profileForm">
+                <div class="form-row"><label>用户名</label><input type="text" id="profileUsername" disabled><span class="hint">用户名不可修改</span></div>
+                <div class="form-row"><label>姓名</label><input type="text" id="profileName"></div>
+                <div class="form-row"><label>邮箱</label><input type="email" id="profileEmail"></div>
+                <div class="form-row"><label>部门</label><input type="text" id="profileDepartment"></div>
+                <button type="submit" class="btn btn-primary">保存修改</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3>修改密码</h3>
+            <form id="passwordForm">
+                <div class="form-row"><label>原密码</label><input type="password" id="oldPassword" required></div>
+                <div class="form-row"><label>新密码</label><input type="password" id="newPassword" required minlength="6"></div>
+                <div class="form-row"><label>确认新密码</label><input type="password" id="confirmPassword" required minlength="6"></div>
+                <button type="submit" class="btn btn-primary">修改密码</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3>通知设置</h3>
+            <div class="switch-row">
+                <label>站内通知</label>
+                <label class="switch"><input type="checkbox" id="notifInapp"><span class="slider"></span></label>
+            </div>
+            <div class="switch-row">
+                <label>邮件通知</label>
+                <label class="switch"><input type="checkbox" id="notifEmail"><span class="slider"></span></label>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="saveNotifications()">保存通知设置</button>
+        </div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        function showSuccess(msg) { const el = document.getElementById('successMsg'); el.textContent = msg; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 3000); }
+        function showError(msg) { const el = document.getElementById('errorMsg'); el.textContent = msg; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 3000); }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+                if (currentUser.role !== 'admin') document.getElementById('navUsers').style.display = 'none';
+                document.getElementById('profileUsername').value = currentUser.username;
+                document.getElementById('profileName').value = currentUser.name || '';
+                document.getElementById('profileEmail').value = currentUser.email || '';
+                document.getElementById('profileDepartment').value = currentUser.department || '';
+                document.getElementById('notifInapp').checked = currentUser.notification_inapp !== false;
+                document.getElementById('notifEmail').checked = currentUser.notification_email === true;
+            } catch (error) { showError('加载失败: ' + error.message); }
+        }
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = { name: document.getElementById('profileName').value, email: document.getElementById('profileEmail').value, department: document.getElementById('profileDepartment').value };
+            try {
+                const updated = await apiCall('/settings/profile', { method: 'PUT', body: JSON.stringify(data) });
+                localStorage.setItem('user', JSON.stringify(updated));
+                currentUser = updated;
+                document.getElementById('userName').textContent = updated.name;
+                showSuccess('基本信息已保存');
+            } catch (error) { showError('保存失败: ' + error.message); }
+        });
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const oldPwd = document.getElementById('oldPassword').value;
+            const newPwd = document.getElementById('newPassword').value;
+            const confirmPwd = document.getElementById('confirmPassword').value;
+            if (newPwd !== confirmPwd) { showError('两次输入的新密码不一致'); return; }
+            if (newPwd.length < 6) { showError('新密码长度不能少于6位'); return; }
+            try {
+                await apiCall('/settings/password', { method: 'PUT', body: JSON.stringify({ old_password: oldPwd, new_password: newPwd, confirm_password: confirmPwd }) });
+                showSuccess('密码修改成功');
+                document.getElementById('passwordForm').reset();
+            } catch (error) { showError('修改失败: ' + error.message); }
+        });
+        async function saveNotifications() {
+            try {
+                const data = { notification_inapp: document.getElementById('notifInapp').checked, notification_email: document.getElementById('notifEmail').checked };
+                const updated = await apiCall('/settings/notifications', { method: 'PUT', body: JSON.stringify(data) });
+                localStorage.setItem('user', JSON.stringify(updated));
+                currentUser = updated;
+                showSuccess('通知设置已保存');
+            } catch (error) { showError('保存失败: ' + error.message); }
+        }
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                window.location.href = '/templates/' + item.dataset.page + '.html';
+            });
+        });
+        init();
+    </script>
+</body>
+</html>

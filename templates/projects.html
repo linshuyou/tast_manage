@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目团队</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .sidebar { width: 220px; background: white; position: fixed; top: 60px; left: 0; bottom: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.05); overflow-y: auto; }
+        .nav-item { padding: 15px 25px; color: #333; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { background: #f5f6fa; color: #667eea; }
+        .nav-item.active { background: #f5f6fa; color: #667eea; border-left-color: #667eea; }
+        .main-content { margin-left: 220px; margin-top: 60px; padding: 30px; }
+        .page-header { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .filter-item { display: flex; align-items: center; gap: 8px; }
+        .filter-item label { font-size: 14px; color: #666; }
+        .filter-item select, .filter-item input { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px), 1fr); gap: 20px; }
+        .project-card { background: #f8f9fa; padding: 20px; border-radius: 8px; }
+        .project-card h3 { color: #333; margin-bottom: 10px; font-size: 16px; }
+        .project-card p { color: #666; font-size: 14px; margin-bottom: 15px; }
+        .project-meta { font-size: 12px; color: #999; margin-bottom: 10px; }
+        .member-tag { display: inline-block; padding: 4px 10px; background: #e8e8e8; border-radius: 15px; font-size: 12px; margin: 2px; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: white; }
+        .no-data { text-align: center; padding: 40px; color: #999; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 30px; border-radius: 10px; width: 500px; max-width: 90%; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 18px; color: #333; }
+        .modal-close { cursor: pointer; font-size: 24px; color: #999; }
+        .form-row { margin-bottom: 15px; }
+        .form-row label { display: block; margin-bottom: 5px; color: #333; font-size: 14px; }
+        .form-row input, .form-row select, .form-row textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="header"><h1>任务管理系统</h1><div class="header-right"><span id="userName"></span><span onclick="logout()">退出登录</span></div></div>
+    <div class="sidebar">
+        <div class="nav-item" data-page="kanban">任务看板</div>
+        <div class="nav-item" data-page="task-list">任务列表</div>
+        <div class="nav-item" data-page="work-summary">工作总结</div>
+        <div class="nav-item active" data-page="projects">项目团队</div>
+        <div class="nav-item" data-page="users" id="navUsers">用户管理</div>
+        <div class="nav-item" data-page="settings">个人设置</div>
+    </div>
+    <div class="main-content">
+        <div class="page-header"><h2>项目团队</h2><button class="btn btn-primary" onclick="openProjectModal()">+ 新建项目</button></div>
+        <div class="card">
+            <div class="filter-bar">
+                <div class="filter-item"><input type="text" id="searchInput" placeholder="搜索项目..." oninput="filterProjects()"></div>
+                <div class="filter-item"><label>状态:</label><select id="filterStatus" onchange="filterProjects()"><option value="">全部</option><option value="ongoing">进行中</option><option value="ended">已结束</option><option value="disabled">已禁用</option></select></div>
+                <div class="filter-item"><label>开始时间:</label><input type="date" id="filterStartDate" onchange="filterProjects()"></div>
+                <div class="filter-item"><label>结束时间:</label><input type="date" id="filterEndDate" onchange="filterProjects()"></div>
+            </div>
+        </div>
+        <div id="projectLoading" class="loading">加载中...</div>
+        <div id="projectContainer"></div>
+    </div>
+    <div class="modal" id="projectModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3 id="projectModalTitle">新建项目</h3><span class="modal-close" onclick="closeProjectModal()">&times;</span></div>
+            <form id="projectForm">
+                <input type="hidden" id="projectId">
+                <div class="form-row"><label>项目名称 <span style="color:#e74c3c;">*</span></label><input type="text" id="projectName" required></div>
+                <div class="form-row"><label>项目简介</label><textarea id="projectDescription"></textarea></div>
+                <div class="form-row"><label>项目状态</label><select id="projectStatus"><option value="ongoing">进行中</option><option value="ended">已结束</option><option value="disabled">已禁用</option></select></div>
+                <div class="form-row"><label>开始时间</label><input type="date" id="projectStartTime"></div>
+                <div class="form-row"><label>结束时间</label><input type="date" id="projectEndTime"></div>
+                <div class="form-row"><label>项目成员 (Ctrl+点击选择多个)</label><select id="projectMembers" multiple style="height:120px;"></select></div>
+                <div style="margin-top:20px;display:flex;gap:10px;"><button type="submit" class="btn btn-primary">保存</button><button type="button" class="btn btn-secondary" onclick="closeProjectModal()">取消</button></div>
+            </form>
+        </div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        let allProjects = [];
+        let allUsers = [];
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+                if (currentUser.role !== 'admin') document.getElementById('navUsers').style.display = 'none';
+                const [projectsData, usersData] = await Promise.all([apiCall('/projects'), apiCall('/users')]);
+                allProjects = projectsData; allUsers = usersData;
+                document.getElementById('projectLoading').style.display = 'none';
+                renderProjects(allProjects);
+            } catch (error) { document.getElementById('projectContainer').innerHTML = '<div class="error-msg">加载失败: ' + error.message + '</div>'; }
+        }
+        function filterProjects() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const status = document.getElementById('filterStatus').value;
+            const startDate = document.getElementById('filterStartDate').value;
+            const endDate = document.getElementById('filterEndDate').value;
+            let filtered = [...allProjects];
+            if (search) filtered = filtered.filter(p => p.name.toLowerCase().includes(search) || (p.description && p.description.toLowerCase().includes(search)));
+            if (status) filtered = filtered.filter(p => p.status === status);
+            if (startDate) filtered = filtered.filter(p => !p.start_time || p.start_time >= startDate);
+            if (endDate) filtered = filtered.filter(p => !p.end_time || p.end_time <= endDate);
+            renderProjects(filtered);
+        }
+        function renderProjects(projects) {
+            const container = document.getElementById('projectContainer');
+            if (!projects.length) { container.innerHTML = '<div class="no-data">暂无项目</div>'; return; }
+            container.innerHTML = '<div class="project-grid">' + projects.map(p => {
+                const canEdit = currentUser.role === 'admin' || p.creator_id === currentUser.id;
+                return '<div class="project-card"><h3>' + p.name + '</h3><p>' + (p.description || '暂无描述') + '</p><div class="project-meta"><span class="badge" style="background:' + getStatusColor(p.status) + ';">' + getStatusName(p.status) + '</span>' + (p.start_time ? ' | 开始: ' + p.start_time : '') + (p.end_time ? ' | 结束: ' + p.end_time : '') + '</div><div class="project-members">' + (p.members.map(m => '<span class="member-tag">' + (m.user_name || '未知') + '</span>').join('') || '暂无成员') + '</div><div>' + (canEdit ? '<button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;margin-right:5px;" onclick="openProjectModal(' + p.id + ')">编辑</button>' : '') + '</div></div>';
+            }).join('') + '</div>';
+        }
+        async function openProjectModal(projectId = null) {
+            const memberSelect = document.getElementById('projectMembers');
+            memberSelect.innerHTML = allUsers.map(u => '<option value="' + u.id + '">' + u.name + ' (' + (u.department || '无部门') + ')</option>').join('');
+            if (projectId) {
+                const project = allProjects.find(p => p.id === projectId);
+                if (project) {
+                    document.getElementById('projectModalTitle').textContent = '编辑项目';
+                    document.getElementById('projectId').value = project.id;
+                    document.getElementById('projectName').value = project.name;
+                    document.getElementById('projectDescription').value = project.description || '';
+                    document.getElementById('projectStatus').value = project.status;
+                    document.getElementById('projectStartTime').value = project.start_time || '';
+                    document.getElementById('projectEndTime').value = project.end_time || '';
+                    Array.from(memberSelect.options).forEach(opt => { opt.selected = project.members.some(m => m.user_id === parseInt(opt.value)); });
+                }
+            } else {
+                document.getElementById('projectModalTitle').textContent = '新建项目';
+                document.getElementById('projectForm').reset();
+                document.getElementById('projectId').value = '';
+            }
+            document.getElementById('projectModal').classList.add('active');
+        }
+        function closeProjectModal() { document.getElementById('projectModal').classList.remove('active'); }
+        document.getElementById('projectForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const projectId = document.getElementById('projectId').value;
+            const data = { name: document.getElementById('projectName').value, description: document.getElementById('projectDescription').value, status: document.getElementById('projectStatus').value, start_time: document.getElementById('projectStartTime').value || null, end_time: document.getElementById('projectEndTime').value || null, member_ids: Array.from(document.getElementById('projectMembers').selectedOptions).map(o => parseInt(o.value)) };
+            try {
+                if (projectId) await apiCall('/projects/' + projectId, { method: 'PUT', body: JSON.stringify(data) });
+                else await apiCall('/projects', { method: 'POST', body: JSON.stringify(data) });
+                closeProjectModal();
+                allProjects = await apiCall('/projects');
+                renderProjects(allProjects);
+            } catch (error) { alert('保存失败: ' + error.message); }
+        });
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                window.location.href = '/templates/' + item.dataset.page + '.html';
+            });
+        });
+        function getStatusColor(s) { return { ongoing: '#27ae60', ended: '#95a5a6', disabled: '#e74c3c' }[s] || '#95a5a6'; }
+        function getStatusName(s) { return { ongoing: '进行中', ended: '已结束', disabled: '已禁用' }[s] || s; }
+        init();
+    </script>
+</body>
+</html>

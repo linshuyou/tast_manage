@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导入任务</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .back-btn { color: white; text-decoration: none; font-size: 14px; }
+        .main-content { margin-top: 60px; padding: 30px; max-width: 900px; margin-left: auto; margin-right: auto; }
+        .card { background: white; border-radius: 8px; padding: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .btn { padding: 12px 24px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-success { background: #27ae60; color: white; }
+        .template-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .template-section h3 { margin-bottom: 15px; color: #333; font-size: 16px; }
+        .template-section p { color: #666; font-size: 14px; margin-bottom: 15px; }
+        .upload-area { border: 2px dashed #ddd; border-radius: 8px; padding: 40px; text-align: center; margin-bottom: 20px; transition: all 0.3s; cursor: pointer; }
+        .upload-area:hover { border-color: #667eea; background: #f8f9ff; }
+        .upload-area.dragover { border-color: #667eea; background: #f8f9ff; }
+        .upload-icon { font-size: 48px; margin-bottom: 15px; }
+        .upload-text { color: #666; font-size: 14px; }
+        .upload-text strong { color: #667eea; }
+        .file-input { display: none; }
+        .preview-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .preview-table th, .preview-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 13px; }
+        .preview-table th { background: #f8f9fa; font-weight: 600; color: #333; }
+        .preview-table tr:hover { background: #f8f9fa; }
+        .error-msg { color: #e74c3c; padding: 10px; margin-bottom: 15px; border-radius: 5px; background: #fdeaea; display: none; }
+        .success-msg { color: #27ae60; padding: 10px; margin-bottom: 15px; border-radius: 5px; background: #eafaf1; display: none; }
+        .button-group { display: flex; gap: 15px; margin-top: 20px; }
+        .stats { display: flex; gap: 20px; margin-bottom: 20px; }
+        .stat-item { flex: 1; padding: 15px; background: #f8f9fa; border-radius: 8px; text-align: center; }
+        .stat-item .number { font-size: 28px; font-weight: bold; color: #667eea; }
+        .stat-item .label { font-size: 13px; color: #666; margin-top: 5px; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .file-info { padding: 15px; background: #f8f9fa; border-radius: 8px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .file-name { font-weight: 500; color: #333; }
+        .file-size { color: #666; font-size: 13px; }
+        .remove-file { color: #e74c3c; cursor: pointer; font-size: 18px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div><a href="/templates/task-list.html" class="back-btn">&larr; 返回任务列表</a></div>
+        <h1>导入任务</h1>
+        <div class="header-right"><span id="userName"></span><span onclick="logout()">退出登录</span></div>
+    </div>
+    <div class="main-content">
+        <div class="card">
+            <h2 style="margin-bottom:20px;">批量导入任务</h2>
+            <div id="errorMsg" class="error-msg"></div>
+            <div id="successMsg" class="success-msg"></div>
+
+            <div class="template-section">
+                <h3>📋 导入模板</h3>
+                <p>请先下载任务导入模板，填写任务信息后上传导入。支持 CSV 格式文件。</p>
+                <button class="btn btn-primary" onclick="downloadTemplate()">⬇️ 下载导入模板</button>
+            </div>
+
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">
+                    <strong>点击选择文件</strong> 或拖拽文件到此处<br>
+                    <small style="color:#999;">支持 .csv 格式文件</small>
+                </div>
+                <input type="file" id="fileInput" class="file-input" accept=".csv">
+            </div>
+
+            <div id="fileInfo" class="file-info" style="display:none;">
+                <div>
+                    <div class="file-name" id="fileName"></div>
+                    <div class="file-size" id="fileSize"></div>
+                </div>
+                <div class="remove-file" onclick="removeFile()">✕</div>
+            </div>
+
+            <div id="previewSection" style="display:none;">
+                <h3 style="margin-bottom:15px;font-size:16px;color:#333;">任务预览</h3>
+                <div class="stats" id="statsSection"></div>
+                <div style="overflow-x:auto;">
+                    <table class="preview-table" id="previewTable">
+                        <thead id="previewHead"></thead>
+                        <tbody id="previewBody"></tbody>
+                    </table>
+                </div>
+                <div class="button-group">
+                    <button class="btn btn-success" id="importBtn" onclick="importTasks()">✅ 确认导入</button>
+                    <button class="btn btn-secondary" onclick="removeFile()">取消</button>
+                </div>
+            </div>
+
+            <div id="loadingSection" class="loading" style="display:none;">
+                正在导入任务，请稍候...
+            </div>
+        </div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        let selectedFile = null;
+        let parsedData = [];
+
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+            } catch (error) { window.location.href = '/templates/login.html'; }
+        }
+        function downloadTemplate() {
+            const chineseHeaders = ['任务标题', '任务目标', '紧急程度(urgent/normal)', '重要程度(important/normal)', '任务类型(consult/service/maintain/special)', '开始时间(YYYY-MM-DD HH:MM)', '截止时间(YYYY-MM-DD HH:MM)', '责任人(用户名)', '归属项目(项目名)'];
+            const sampleData = [
+                ['测试任务标题', '这是任务目标描述', 'normal', 'normal', 'special', '2026-04-26 09:00', '2026-05-01 00:00', '', ''],
+                ['紧急修复任务', '紧急修复线上问题', 'urgent', 'important', 'maintain', '2026-04-26 08:00', '2026-04-30 12:00', '', '']
+            ];
+
+            let csvContent = '\uFEFF';
+            csvContent += chineseHeaders.join(',') + '\n';
+            sampleData.forEach(row => {
+                csvContent += row.map(cell => '"' + (cell || '').toString().replace(/"/g, '""') + '"').join(',') + '\n';
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const downloadLink = document.createElement('a');
+            downloadLink.href = URL.createObjectURL(blob);
+            downloadLink.download = '\u4efb\u52a1\u5bfc\u5165\u6a21\u677f.csv';
+            downloadLink.click();
+            URL.revokeObjectURL(downloadLink.href);
+        }
+        function setupUploadArea() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+            uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0 && files[0].name.endsWith('.csv')) {
+                    handleFile(files[0]);
+                } else {
+                    showError('\u53ea\u652f\u6301 .csv \u683c\u5f0f\u6587\u4ef6');
+                }
+            });
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) handleFile(e.target.files[0]);
+            });
+        }
+        function handleFile(file) {
+            selectedFile = file;
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('fileInfo').style.display = 'flex';
+            document.getElementById('uploadArea').style.display = 'none';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                parseCSV(e.target.result);
+            };
+            reader.readAsText(file);
+        }
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        function parseCSV(text) {
+            const lines = text.split('\n').filter(line => line.trim());
+            if (lines.length < 2) {
+                showError('\u6587\u4ef6\u5185\u5bb9\u4e0d\u5408\u6cd5\uff0c\u8bf7\u68c0\u67e5\u6a21\u677f\u683c\u5f0f');
+                return;
+            }
+
+            const headerMap = {
+                '\u4efb\u52a1\u6807\u9898': 'title',
+                '\u4efb\u52a1\u76ee\u6807': 'goal',
+                '\u7d27\u6025\u7a0b\u5ea6(urgent/normal)': 'urgency',
+                '\u91cd\u8981\u7a0b\u5ea6(important/normal)': 'importance',
+                '\u4efb\u52a1\u7c7b\u578b(consult/service/maintain/special)': 'task_type',
+                '\u5f00\u59cb\u65f6\u95f4(YYYY-MM-DD HH:MM)': 'start_date',
+                '\u622a\u6b62\u65f6\u95f4(YYYY-MM-DD HH:MM)': 'deadline',
+                '\u8d23\u4efb\u4eba(\u7528\u6237\u540d)': 'responsible_name',
+                '\u5f52\u5c5e\u9879\u76ee(\u9879\u76ee\u540d)': 'project_name',
+                'title': 'title',
+                'goal': 'goal',
+                'urgency': 'urgency',
+                'importance': 'importance',
+                'task_type': 'task_type',
+                'start_date': 'start_date',
+                'deadline': 'deadline',
+                'responsible_name': 'responsible_name',
+                'project_name': 'project_name'
+            };
+
+            const headers = parseCSVLine(lines[0]);
+            parsedData = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                if (values.length === 0 || values.every(v => !v.trim())) continue;
+
+                const row = {};
+                headers.forEach((header, index) => {
+                    const mappedKey = headerMap[header.trim()] || header.trim();
+                    row[mappedKey] = values[index] ? values[index].trim() : '';
+                });
+                parsedData.push(row);
+            }
+
+            if (parsedData.length === 0) {
+                showError('\u6ca1\u6709\u627e\u5230\u6709\u6548\u7684\u4efb\u52a1\u6570\u636e');
+                return;
+            }
+
+            renderPreview(headers);
+        }
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current);
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current);
+            return result;
+        }
+        function renderPreview(headers) {
+            const headerMap = {
+                '\u4efb\u52a1\u6807\u9898': 'title',
+                '\u4efb\u52a1\u76ee\u6807': 'goal',
+                '\u7d27\u6025\u7a0b\u5ea6(urgent/normal)': 'urgency',
+                '\u91cd\u8981\u7a0b\u5ea6(important/normal)': 'importance',
+                '\u4efb\u52a1\u7c7b\u578b(consult/service/maintain/special)': 'task_type',
+                '\u5f00\u59cb\u65f6\u95f4(YYYY-MM-DD HH:MM)': 'start_date',
+                '\u622a\u6b62\u65f6\u95f4(YYYY-MM-DD HH:MM)': 'deadline',
+                '\u8d23\u4efb\u4eba(\u7528\u6237\u540d)': 'responsible_name',
+                '\u5f52\u5c5e\u9879\u76ee(\u9879\u76ee\u540d)': 'project_name',
+                'title': 'title',
+                'goal': 'goal',
+                'urgency': 'urgency',
+                'importance': 'importance',
+                'task_type': 'task_type',
+                'start_date': 'start_date',
+                'deadline': 'deadline',
+                'responsible_name': 'responsible_name',
+                'project_name': 'project_name'
+            };
+
+            const previewHeaderMap = {
+                'title': '\u4efb\u52a1\u6807\u9898',
+                'goal': '\u4efb\u52a1\u76ee\u6807',
+                'urgency': '\u7d27\u6025\u7a0b\u5ea6',
+                'importance': '\u91cd\u8981\u7a0b\u5ea6',
+                'task_type': '\u4efb\u52a1\u7c7b\u578b',
+                'start_date': '\u5f00\u59cb\u65f6\u95f4',
+                'deadline': '\u622a\u6b62\u65f6\u95f4',
+                'responsible_name': '\u8d23\u4efb\u4eba',
+                'project_name': '\u5f52\u5c5e\u9879\u76ee',
+                '\u4efb\u52a1\u6807\u9898': '\u4efb\u52a1\u6807\u9898',
+                '\u4efb\u52a1\u76ee\u6807': '\u4efb\u52a1\u76ee\u6807',
+                '\u7d27\u6025\u7a0b\u5ea6(urgent/normal)': '\u7d27\u6025\u7a0b\u5ea6',
+                '\u91cd\u8981\u7a0b\u5ea6(important/normal)': '\u91cd\u8981\u7a0b\u5ea6',
+                '\u4efb\u52a1\u7c7b\u578b(consult/service/maintain/special)': '\u4efb\u52a1\u7c7b\u578b',
+                '\u5f00\u59cb\u65f6\u95f4(YYYY-MM-DD HH:MM)': '\u5f00\u59cb\u65f6\u95f4',
+                '\u622a\u6b62\u65f6\u95f4(YYYY-MM-DD HH:MM)': '\u622a\u6b62\u65f6\u95f4',
+                '\u8d23\u4efb\u4eba(\u7528\u6237\u540d)': '\u8d23\u4efb\u4eba',
+                '\u5f52\u5c5e\u9879\u76ee(\u9879\u76ee\u540d)': '\u5f52\u5c5e\u9879\u76ee'
+            };
+
+            const statHtml = `
+                <div class="stat-item"><div class="number">${parsedData.length}</div><div class="label">\u4efb\u52a1\u6570\u91cf</div></div>
+                <div class="stat-item"><div class="number">${parsedData.filter(r => r.urgency === 'urgent').length}</div><div class="label">\u7d27\u6025\u4efb\u52a1</div></div>
+                <div class="stat-item"><div class="number">${parsedData.filter(r => r.importance === 'important').length}</div><div class="label">\u91cd\u8981\u4efb\u52a1</div></div>
+            `;
+            document.getElementById('statsSection').innerHTML = statHtml;
+
+            const headHtml = '<tr>' + headers.map(h => '<th>' + (previewHeaderMap[h.trim()] || h.trim()) + '</th>').join('') + '</tr>';
+            document.getElementById('previewHead').innerHTML = headHtml;
+
+            const bodyHtml = parsedData.slice(0, 10).map((row, i) => {
+                return '<tr>' + headers.map(h => {
+                    const key = headerMap[h.trim()] || h.trim();
+                    return '<td>' + (row[key] || '-') + '</td>';
+                }).join('') + '</tr>';
+            }).join('');
+            document.getElementById('previewBody').innerHTML = bodyHtml;
+
+            document.getElementById('previewSection').style.display = 'block';
+        }
+        function removeFile() {
+            selectedFile = null;
+            parsedData = [];
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileInfo').style.display = 'none';
+            document.getElementById('uploadArea').style.display = 'block';
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('errorMsg').style.display = 'none';
+            document.getElementById('successMsg').style.display = 'none';
+        }
+        async function importTasks() {
+            if (parsedData.length === 0) {
+                showError('\u6ca1\u6709\u53ef\u5bfc\u5165\u7684\u4efb\u52a1\u6570\u636e');
+                return;
+            }
+
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('loadingSection').style.display = 'block';
+            document.getElementById('errorMsg').style.display = 'none';
+
+            try {
+                const result = await apiCall('/tasks/import', {
+                    method: 'POST',
+                    body: JSON.stringify({ tasks: parsedData })
+                });
+
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('successMsg').innerHTML = '\u2705 \u6210\u529f\u5bfc\u5165 ' + result.imported_count + ' \u4e2a\u4efb\u52a1\uff0c<a href="/templates/task-list.html" style="color:#667eea;">\u8fd4\u56de\u4efb\u52a1\u5217\u8868</a>';
+                document.getElementById('successMsg').style.display = 'block';
+            } catch (error) {
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('previewSection').style.display = 'block';
+                showError('\u5bfc\u5165\u5931\u8d25: ' + error.message);
+            }
+        }
+        function showError(msg) {
+            document.getElementById('errorMsg').textContent = msg;
+            document.getElementById('errorMsg').style.display = 'block';
+        }
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        setupUploadArea();
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务列表</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f6fa; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .header h1 { font-size: 20px; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-right span { font-size: 14px; cursor: pointer; }
+        .sidebar { width: 220px; background: white; position: fixed; top: 60px; left: 0; bottom: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.05); overflow-y: auto; }
+        .nav-item { padding: 15px 25px; color: #333; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { background: #f5f6fa; color: #667eea; }
+        .nav-item.active { background: #f5f6fa; color: #667eea; border-left-color: #667eea; }
+        .main-content { margin-left: 220px; margin-top: 60px; padding: 30px; }
+        .page-header { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .page-header h2 { font-size: 22px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .filter-item { display: flex; align-items: center; gap: 8px; }
+        .filter-item label { font-size: 14px; color: #666; }
+        .filter-item select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .search-input { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; width: 200px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background: #f8f9fa; color: #333; font-weight: 600; cursor: pointer; position: relative; }
+        th:hover { background: #e9ecef; }
+        th.sortable::after {
+            content: '';
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+        }
+        th.sort-asc::after {
+            border-bottom: 6px solid #667eea;
+        }
+        th.sort-desc::after {
+            border-top: 6px solid #667eea;
+        }
+        tr:hover { background: #f8f9fa; cursor: pointer; }
+        tr.subtask { background: #f9fafb; padding-left: 20px; display: none; }
+        tr.subtask.expanded { display: table-row; }
+        tr.subtask td:first-child { padding-left: 35px; position: relative; text-align: left; }
+        tr.subtask td:first-child::before {
+            content: '└';
+            position: absolute;
+            left: 20px;
+            color: #667eea;
+            font-weight: bold;
+        }
+        .expand-icon {
+            cursor: pointer;
+            display: inline-block;
+            width: 0px;
+            height: 11px;
+            margin-right: 8px;
+            color: #667eea;
+            position: relative;
+            transition: transform 0.2s ease;
+        }
+        .expand-icon::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            border-left: 10px solid #667eea;
+            border-top: 7px solid transparent;
+            border-bottom: 7px solid transparent;
+            transform: translate(-30%, -50%);
+            transition: transform 0.2s ease;
+        }
+        .expand-icon.expanded::before {
+            top: 90%;
+            border-left: 7px solid transparent;
+            border-right: 7px solid transparent;
+            border-top: 10px solid #667eea;
+            transform: translate(-50%, -60%);
+        }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; color: white; }
+        .no-data { text-align: center; padding: 40px; color: #999; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="header"><h1>任务管理系统</h1><div class="header-right"><span id="userName"></span><span onclick="logout()">退出登录</span></div></div>
+    <div class="sidebar">
+        <div class="nav-item" data-page="kanban">任务看板</div>
+        <div class="nav-item active" data-page="task-list">任务列表</div>
+        <div class="nav-item" data-page="work-summary">工作总结</div>
+        <div class="nav-item" data-page="projects">项目团队</div>
+        <div class="nav-item" data-page="users" id="navUsers">用户管理</div>
+        <div class="nav-item" data-page="settings">个人设置</div>
+    </div>
+    <div class="main-content">
+        <div class="page-header"><h2>任务列表</h2><div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="openNewTask()">+ 新建任务</button><button class="btn btn-secondary" onclick="openImportTask()">📥 导入任务</button></div></div>
+        <div class="card">
+            <div class="filter-bar">
+                <input type="text" class="search-input" id="searchInput" placeholder="搜索任务..." oninput="filterTasks()">
+                <div class="filter-item"><label>状态:</label><select id="filterStatus" onchange="filterTasks()"><option value="">全部</option><option value="pending">待接收</option><option value="not_started">未开始</option><option value="in_progress">执行中</option><option value="suspended">挂起</option><option value="completed">已完成</option></select></div>
+                <div class="filter-item"><label>类型:</label><select id="filterType" onchange="filterTasks()"><option value="">全部</option><option value="consult">咨询</option><option value="service">服务</option><option value="maintain">维护</option><option value="special">专项工作</option></select></div>
+                <div class="filter-item"><label>紧急程度:</label><select id="filterUrgency" onchange="filterTasks()"><option value="">全部</option><option value="urgent">紧急</option><option value="normal">不紧急</option></select></div>
+                <div class="filter-item"><label>重要程度:</label><select id="filterImportance" onchange="filterTasks()"><option value="">全部</option><option value="important">重要</option><option value="normal">不重要</option></select></div>
+                <div class="filter-item"><label>责任人:</label><select id="filterResponsible" onchange="filterTasks()"><option value="">全部</option></select></div>
+                <div class="filter-item"><label>项目:</label><select id="filterProject" onchange="filterTasks()"><option value="">全部</option></select></div>
+            </div>
+        </div>
+        <div class="card"><div id="taskLoading" class="loading">加载中...</div><div id="taskContainer"></div></div>
+    </div>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+        let allTasks = [];
+        let taskTree = [];
+        let sortField = null;
+        let sortDirection = 'asc';
+        function getToken() { return localStorage.getItem('access_token'); }
+        async function apiCall(endpoint, options = {}) {
+            const token = getToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch(API_BASE + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+            if (response.status === 401) { window.location.href = '/templates/login.html'; throw new Error('Unauthorized'); }
+            if (!response.ok) { const error = await response.json().catch(() => ({ detail: 'Request failed' })); throw new Error(error.detail || 'Request failed'); }
+            return response.json();
+        }
+        function buildTaskTree(tasks) {
+            const taskMap = new Map();
+            const rootTasks = [];
+            
+            // 首先创建所有任务的映射
+            tasks.forEach(task => {
+                taskMap.set(task.id, { ...task, children: [] });
+            });
+            
+            // 构建任务树
+            tasks.forEach(task => {
+                if (task.parent_id) {
+                    // 是子任务
+                    if (taskMap.has(task.parent_id)) {
+                        taskMap.get(task.parent_id).children.push(taskMap.get(task.id));
+                    }
+                } else {
+                    // 是根任务
+                    rootTasks.push(taskMap.get(task.id));
+                }
+            });
+            
+            return rootTasks;
+        }
+        async function init() {
+            try {
+                currentUser = JSON.parse(localStorage.getItem('user'));
+                if (!currentUser) currentUser = await apiCall('/auth/me');
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('userName').textContent = currentUser.name;
+                if (currentUser.role !== 'admin') document.getElementById('navUsers').style.display = 'none';
+                const tasks = await apiCall('/tasks');
+                allTasks = tasks;
+                taskTree = buildTaskTree(tasks);
+                document.getElementById('taskLoading').style.display = 'none';
+                renderTasks(taskTree);
+                populateFilterOptions();
+            } catch (error) { document.getElementById('taskContainer').innerHTML = '<div class="error-msg">加载失败: ' + error.message + '</div>'; }
+        }
+        function filterTasks() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const status = document.getElementById('filterStatus').value;
+            const type = document.getElementById('filterType').value;
+            const urgency = document.getElementById('filterUrgency').value;
+            const importance = document.getElementById('filterImportance').value;
+            const responsible = document.getElementById('filterResponsible').value;
+            const project = document.getElementById('filterProject').value;
+            
+            const filteredTasks = allTasks.filter(task => {
+                if (search && !task.title.toLowerCase().includes(search) && !task.goal.toLowerCase().includes(search)) {
+                    return false;
+                }
+                if (status && task.status !== status) {
+                    return false;
+                }
+                if (type && task.task_type !== type) {
+                    return false;
+                }
+                if (urgency && task.urgency !== urgency) {
+                    return false;
+                }
+                if (importance && task.importance !== importance) {
+                    return false;
+                }
+                if (responsible && task.responsible_name !== responsible) {
+                    return false;
+                }
+                if (project && task.project_name !== project) {
+                    return false;
+                }
+                return true;
+            });
+            
+            // 重新构建任务树
+            const filteredTree = buildTaskTree(filteredTasks);
+            
+            // 排序
+            if (sortField) {
+                sortTaskTree(filteredTree, sortField, sortDirection);
+            }
+            
+            renderTasks(filteredTree);
+        }
+        
+        function populateFilterOptions() {
+            const responsibleSelect = document.getElementById('filterResponsible');
+            const projectSelect = document.getElementById('filterProject');
+            
+            const responsiblePersons = [...new Set(allTasks.map(t => t.responsible_name).filter(Boolean))].sort();
+            const projects = [...new Set(allTasks.map(t => t.project_name).filter(Boolean))].sort();
+            
+            responsiblePersons.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                responsibleSelect.appendChild(option);
+            });
+            
+            projects.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                projectSelect.appendChild(option);
+            });
+        }
+        
+        function sortTaskTree(tasks, field, direction) {
+            tasks.sort((a, b) => {
+                let aValue = a[field];
+                let bValue = b[field];
+                
+                // 处理空值情况
+                if (aValue === undefined || aValue === null || aValue === '') {
+                    aValue = '未指定';
+                }
+                if (bValue === undefined || bValue === null || bValue === '') {
+                    bValue = '未指定';
+                }
+                
+                // 处理日期字段
+                if (field === 'start_date' || field === 'deadline') {
+                    aValue = aValue ? new Date(aValue) : new Date(0);
+                    bValue = bValue ? new Date(bValue) : new Date(0);
+                }
+                
+                // 处理字符串字段
+                if (typeof aValue === 'string' && typeof bValue === 'string') {
+                    aValue = aValue.toLowerCase();
+                    bValue = bValue.toLowerCase();
+                }
+                
+                if (aValue < bValue) {
+                    return direction === 'asc' ? -1 : 1;
+                }
+                if (aValue > bValue) {
+                    return direction === 'asc' ? 1 : -1;
+                }
+                return 0;
+            });
+        }
+        
+        function handleSort(field) {
+            if (sortField === field) {
+                // 切换排序方向
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                // 新的排序字段
+                sortField = field;
+                sortDirection = 'asc';
+            }
+            
+            // 重新过滤和排序
+            filterTasks();
+        }
+        function renderTasks(tasks) {
+            const container = document.getElementById('taskContainer');
+            if (!tasks.length) { container.innerHTML = '<div class="no-data">暂无任务</div>'; return; }
+            
+            // 构建表头，添加排序功能
+            let html = '<table><thead><tr>' +
+                '<th class="sortable' + (sortField === 'title' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'title\')">任务标题</th>' +
+                '<th class="sortable' + (sortField === 'task_type' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'task_type\')">类型</th>' +
+                '<th class="sortable' + (sortField === 'urgency' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'urgency\')">紧急程度</th>' +
+                '<th class="sortable' + (sortField === 'importance' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'importance\')">重要程度</th>' +
+                '<th class="sortable' + (sortField === 'status' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'status\')">状态</th>' +
+                '<th class="sortable' + (sortField === 'progress' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'progress\')">进度</th>' +
+                '<th class="sortable' + (sortField === 'responsible_name' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'responsible_name\')">责任人</th>' +
+                '<th class="sortable' + (sortField === 'start_date' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'start_date\')">开始时间</th>' +
+                '<th class="sortable' + (sortField === 'deadline' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'deadline\')">截止时间</th>' +
+                '<th class="sortable' + (sortField === 'project_name' ? ' sort-' + sortDirection : '') + '" onclick="handleSort(\'project_name\')">归属项目</th>' +
+                '</tr></thead><tbody>';
+            
+            // 递归渲染任务和子任务
+            function renderTask(task, isSubtask = false) {
+                const overdue = task.deadline && new Date(task.deadline) < new Date() && task.status !== 'completed';
+                const rowClass = isSubtask ? 'subtask' : '';
+                const hasChildren = task.children && task.children.length > 0;
+                
+                // 构建任务标题，添加展开/折叠按钮
+                let taskTitle = '';
+                if (hasChildren && !isSubtask) {
+                    taskTitle = '<span class="expand-icon" onclick="toggleSubtasks(event, ' + task.id + ')"></span>' + task.title;
+                } else {
+                    taskTitle = task.title;
+                }
+                
+                html += '<tr class="' + rowClass + '" data-task-id="' + task.id + '" onclick="window.location.href=\'/templates/task-detail.html?id=' + task.id + '\'">' +
+                    '<td>' + taskTitle + '</td>' +
+                    '<td>' + getTypeName(task.task_type) + '</td>' +
+                    '<td><span class="badge" style="background:' + (task.urgency === 'urgent' ? '#e74c3c' : '#95a5a6') + ';">' + (task.urgency === 'urgent' ? '紧急' : '不紧急') + '</span></td>' +
+                    '<td><span class="badge" style="background:' + (task.importance === 'important' ? '#f39c12' : '#95a5a6') + ';">' + (task.importance === 'important' ? '重要' : '不重要') + '</span></td>' +
+                    '<td><span class="badge" style="background:' + getStatusColor(task.status) + ';">' + getStatusName(task.status) + '</span>' + (overdue ? ' <span class="badge" style="background:#e74c3c;">已逾期</span>' : '') + '</td>' +
+                    '<td>' + task.progress + '%</td>' +
+                    '<td>' + (task.responsible_name || '未指定') + '</td>' +
+                    '<td>' + (task.start_date ? new Date(task.start_date).toLocaleDateString() : '无') + '</td>' +
+                    '<td>' + (task.deadline ? new Date(task.deadline).toLocaleDateString() : '无') + '</td>' +
+                    '<td>' + (task.project_name || '未指定') + '</td>' +
+                    '</tr>';
+                
+                // 递归渲染子任务
+                if (hasChildren) {
+                    task.children.forEach(child => {
+                        renderTask(child, true);
+                    });
+                }
+            }
+            
+            // 切换子任务的展开/折叠状态
+            window.toggleSubtasks = function(event, taskId) {
+                event.stopPropagation(); // 阻止事件冒泡，避免触发任务点击
+                
+                const expandIcon = event.target;
+                const isExpanded = expandIcon.classList.contains('expanded');
+                
+                // 切换展开/折叠图标
+                expandIcon.classList.toggle('expanded');
+                
+                // 找到所有子任务并切换其显示状态
+                const taskRow = document.querySelector('tr[data-task-id="' + taskId + '"]');
+                let nextRow = taskRow.nextElementSibling;
+                
+                while (nextRow && nextRow.classList.contains('subtask')) {
+                    nextRow.classList.toggle('expanded');
+                    nextRow = nextRow.nextElementSibling;
+                }
+            }
+            
+            // 渲染所有根任务
+            tasks.forEach(task => {
+                renderTask(task);
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+        function openNewTask() { window.location.href = '/templates/task-new.html'; }
+        function openImportTask() { window.location.href = '/templates/task-import.html'; }
+        function logout() { localStorage.removeItem('access_token'); localStorage.removeItem('user'); window.location.href = '/templates/login.html'; }
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                window.location.href = '/templates/' + item.dataset.page + '.html';
+            });
+        });
+        function getStatusName(s) { return { pending: '待接收', not_started: '未开始', in_progress: '执行中', suspended: '挂起', completed: '已完成' }[s] || s; }
+        function getStatusColor(s) { return { pending: '#95a5a6', not_started: '#3498db', in_progress: '#f39c12', suspended: '#9b59b6', completed: '#27ae60' }[s] || '#95a5a6'; }
+        function getTypeName(t) { return { consult: '咨询', service: '服务', maintain: '维护', special: '专项工作' }[t] || t; }
+        init();
+    </script>
+</body>
+</html>
